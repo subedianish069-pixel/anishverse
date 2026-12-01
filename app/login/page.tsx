@@ -39,6 +39,7 @@ export default function LoginPage() {
           email,
           password,
           options: {
+            emailRedirectTo: `${window.location.origin}/auth/confirm`,
             data: {
               username: cleanUsername,
             },
@@ -48,7 +49,7 @@ export default function LoginPage() {
         if (error) throw error;
 
         if (data.session) {
-          router.push("/");
+          router.replace("/");
           router.refresh();
         } else {
           setMessage(
@@ -63,7 +64,7 @@ export default function LoginPage() {
 
         if (error) throw error;
 
-        router.push("/");
+        router.replace("/");
         router.refresh();
       }
     } catch (err) {
