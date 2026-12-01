@@ -2,7 +2,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -30,6 +30,7 @@ type ContentItem = {
 
 function UserProfileContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const userId = params.id;
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -45,6 +46,27 @@ function UserProfileContent() {
   const [savingUsername, setSavingUsername] = useState(false);
   const [usernameError, setUsernameError] = useState("");
   const [usernameSuccess, setUsernameSuccess] = useState("");
+
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    setLogoutError("");
+
+    const supabase = createClient();
+
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      setLogoutError(error.message);
+      setLoggingOut(false);
+      return;
+    }
+
+    router.replace("/login");
+    router.refresh();
+  }
 
   async function saveUsername() {
     const username = usernameInput.trim().toLowerCase();
@@ -322,6 +344,24 @@ function UserProfileContent() {
                 <p className="mt-2 text-sm text-blue-400">
                   @{profile.username}
                 </p>
+              )}
+
+              {profile.id === currentUserId && (
+                <div className="mt-5">
+                  <button
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    className="rounded-lg border border-red-500/40 bg-red-500/10 px-5 py-3 text-xs font-bold tracking-wider text-red-400 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
+                  >
+                    {loggingOut ? "LOGGING OUT..." : "LOG OUT"}
+                  </button>
+
+                  {logoutError && (
+                    <p className="mt-2 text-sm text-red-400">
+                      {logoutError}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </div>
