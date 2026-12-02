@@ -39,14 +39,17 @@ export async function GET(request: Request) {
       url = `https://api.themoviedb.org/3/search/tv?query=${encodeURIComponent(query)}&language=en-US`;
     }
   } else {
+    // Randomly select a TMDB page on each request.
+    const randomPage = Math.floor(Math.random() * 10) + 1;
+
     if (type === "movie") {
-      url = "https://api.themoviedb.org/3/movie/popular?language=en-US&page=1";
+      url = `https://api.themoviedb.org/3/movie/popular?language=en-US&page=${randomPage}`;
     } else if (type === "tv") {
-      url = "https://api.themoviedb.org/3/tv/popular?language=en-US&page=1";
+      url = `https://api.themoviedb.org/3/tv/popular?language=en-US&page=${randomPage}`;
     } else if (type === "anime") {
-      url = "https://api.themoviedb.org/3/discover/tv?with_genres=16&with_original_language=ja&sort_by=popularity.desc&language=en-US&page=1";
+      url = `https://api.themoviedb.org/3/discover/tv?with_genres=16&with_original_language=ja&sort_by=popularity.desc&language=en-US&page=${randomPage}`;
     } else {
-      url = "https://api.themoviedb.org/3/discover/tv?with_original_language=ko&sort_by=popularity.desc&language=en-US&page=1";
+      url = `https://api.themoviedb.org/3/discover/tv?with_original_language=ko&sort_by=popularity.desc&language=en-US&page=${randomPage}`;
     }
   }
 
