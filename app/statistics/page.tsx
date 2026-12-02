@@ -67,7 +67,8 @@ export default function StatisticsPage() {
         setWatchedMovies(historyResult.data || []);
         setShowProgress(progressResult.data || []);
         setWatchlist(watchlistResult.data || []);
-      } catch {
+      } catch (err) {
+        console.error("Statistics loading error:", err);
         setError("Unable to load your statistics.");
       } finally {
         setLoading(false);
@@ -77,26 +78,31 @@ export default function StatisticsPage() {
     loadStatistics();
   }, []);
 
+  // Count movies from watch history
   const totalMovies = watchedMovies.filter(
     (item) => item.content_type === "movie"
   ).length;
 
-  const totalTV = watchedMovies.filter(
+  // Count completed shows by category
+  const completedItems = showProgress.filter(
+    (item) => item.status === "completed"
+  );
+
+  const totalTV = completedItems.filter(
     (item) => item.content_type === "tv"
   ).length;
 
-  const totalAnime = watchedMovies.filter(
+  const totalAnime = completedItems.filter(
     (item) => item.content_type === "anime"
   ).length;
 
-  const totalKDrama = watchedMovies.filter(
+  const totalKDrama = completedItems.filter(
     (item) => item.content_type === "kdrama"
   ).length;
 
-  const completedShows = showProgress.filter(
-    (item) => item.status === "completed"
-  ).length;
+  const completedShows = completedItems.length;
 
+  // Other show progress statuses
   const currentlyWatching = showProgress.filter(
     (item) => item.status === "watching"
   ).length;
@@ -109,9 +115,8 @@ export default function StatisticsPage() {
     (item) => item.status === "dropped"
   ).length;
 
-  const totalWatched =
-    watchedMovies.length + completedShows;
-
+  // Overall statistics
+  const totalWatched = totalMovies + completedShows;
   const totalWatchlist = watchlist.length;
 
   const categories = [
@@ -180,7 +185,7 @@ export default function StatisticsPage() {
                 {
                   label: "COMPLETED SHOWS",
                   value: completedShows,
-                  description: "Finished television shows",
+                  description: "Finished television and animated shows",
                 },
               ].map((stat) => (
                 <div
@@ -215,8 +220,8 @@ export default function StatisticsPage() {
                 <div className="mt-8 space-y-6">
                   {categories.map((category) => {
                     const percentage =
-                      watchedMovies.length > 0
-                        ? (category.value / watchedMovies.length) * 100
+                      totalWatched > 0
+                        ? (category.value / totalWatched) * 100
                         : 0;
 
                     return (
