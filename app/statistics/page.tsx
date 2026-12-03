@@ -16,15 +16,9 @@ type ShowProgress = {
   status: string;
 };
 
-type WatchlistItem = {
-  movie_id: number;
-  content_type: string;
-};
-
 export default function StatisticsPage() {
   const [watchedMovies, setWatchedMovies] = useState<WatchHistory[]>([]);
   const [showProgress, setShowProgress] = useState<ShowProgress[]>([]);
-  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -42,31 +36,23 @@ export default function StatisticsPage() {
           return;
         }
 
-        const [historyResult, progressResult, watchlistResult] =
-          await Promise.all([
-            supabase
-              .from("watch_history")
-              .select("movie_id, content_type")
-              .eq("user_id", user.id),
+        const [historyResult, progressResult] = await Promise.all([
+          supabase
+            .from("watch_history")
+            .select("movie_id, content_type")
+            .eq("user_id", user.id),
 
-            supabase
-              .from("show_progress")
-              .select("show_id, content_type, status")
-              .eq("user_id", user.id),
-
-            supabase
-              .from("watchlist")
-              .select("movie_id, content_type")
-              .eq("user_id", user.id),
-          ]);
+          supabase
+            .from("show_progress")
+            .select("show_id, content_type, status")
+            .eq("user_id", user.id),
+        ]);
 
         if (historyResult.error) throw historyResult.error;
         if (progressResult.error) throw progressResult.error;
-        if (watchlistResult.error) throw watchlistResult.error;
 
         setWatchedMovies(historyResult.data || []);
         setShowProgress(progressResult.data || []);
-        setWatchlist(watchlistResult.data || []);
       } catch (err) {
         console.error("Statistics loading error:", err);
         setError("Unable to load your statistics.");
@@ -78,12 +64,10 @@ export default function StatisticsPage() {
     loadStatistics();
   }, []);
 
-  // Count movies from watch history
   const totalMovies = watchedMovies.filter(
     (item) => item.content_type === "movie"
   ).length;
 
-  // Count completed shows by category
   const completedItems = showProgress.filter(
     (item) => item.status === "completed"
   );
@@ -100,24 +84,8 @@ export default function StatisticsPage() {
     (item) => item.content_type === "kdrama"
   ).length;
 
-  const completedShows = completedItems.length;
-
-  // Other show progress statuses
-  const currentlyWatching = showProgress.filter(
-    (item) => item.status === "watching"
-  ).length;
-
-  const onHold = showProgress.filter(
-    (item) => item.status === "on_hold"
-  ).length;
-
-  const dropped = showProgress.filter(
-    (item) => item.status === "dropped"
-  ).length;
-
-  // Overall statistics
-  const totalWatched = totalMovies + completedShows;
-  const totalWatchlist = watchlist.length;
+  const totalWatched =
+    totalMovies + completedItems.length;
 
   const categories = [
     { label: "MOVIES", value: totalMovies },
@@ -154,8 +122,7 @@ export default function StatisticsPage() {
           </h1>
 
           <p className="mt-4 max-w-xl text-sm leading-6 text-slate-400">
-            A breakdown of everything you've watched and everything
-            waiting on your watchlist.
+            Every story you've watched, all in one place.
           </p>
         </div>
       </header>
@@ -165,119 +132,62 @@ export default function StatisticsPage() {
           <p className="py-20 text-center text-red-400">{error}</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  label: "TOTAL WATCHED",
-                  value: totalWatched,
-                  description: "Movies and completed shows",
-                },
-                {
-                  label: "WATCHLIST",
-                  value: totalWatchlist,
-                  description: "Titles waiting to be watched",
-                },
-                {
-                  label: "CURRENTLY WATCHING",
-                  value: currentlyWatching,
-                  description: "Shows in progress",
-                },
-                {
-                  label: "COMPLETED SHOWS",
-                  value: completedShows,
-                  description: "Finished television and animated shows",
-                },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-xl border border-white/10 bg-[#0b101c] p-6"
-                >
-                  <p className="text-[10px] font-bold tracking-[0.2em] text-slate-500">
-                    {stat.label}
-                  </p>
+            {/* TOTAL WATCHED */}
 
-                  <p className="mt-4 text-4xl font-black text-white">
-                    {stat.value}
-                  </p>
+            <div className="relative overflow-hidden rounded-2xl border border-blue-400/20 bg-gradient-to-br from-[#142747] via-[#0d192d] to-[#0b101c] px-6 py-12 text-center shadow-xl shadow-blue-950/20 md:py-16">
+              <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/10 blur-[90px]" />
 
-                  <p className="mt-2 text-xs text-slate-500">
-                    {stat.description}
-                  </p>
-                </div>
-              ))}
+              <div className="relative">
+                <p className="text-xs font-bold tracking-[0.3em] text-blue-300">
+                  YOUR ENTERTAINMENT COLLECTION
+                </p>
+
+                <p className="mt-5 text-6xl font-black tracking-tight text-white md:text-8xl">
+                  {totalWatched}
+                </p>
+
+                <p className="mt-3 text-sm font-bold tracking-[0.25em] text-blue-400">
+                  TOTAL WATCHED
+                </p>
+
+                <p className="mt-3 text-xs text-slate-400">
+                  Movies and completed shows
+                </p>
+              </div>
             </div>
 
-            <div className="mt-12 grid gap-8 lg:grid-cols-2">
-              <div className="rounded-xl border border-white/10 bg-[#0b101c] p-6">
-                <h2 className="text-lg font-bold">
-                  WATCHED BY CATEGORY
-                </h2>
+            {/* CATEGORY BREAKDOWN */}
 
-                <p className="mt-2 text-xs text-slate-500">
-                  Your watched content breakdown
+            <div className="mt-14">
+              <div className="mb-7">
+                <p className="text-xs font-bold tracking-[0.3em] text-blue-400">
+                  YOUR COLLECTION
                 </p>
 
-                <div className="mt-8 space-y-6">
-                  {categories.map((category) => {
-                    const percentage =
-                      totalWatched > 0
-                        ? (category.value / totalWatched) * 100
-                        : 0;
+                <h2 className="mt-2 text-2xl font-bold">
+                  Watched by Category
+                </h2>
 
-                    return (
-                      <div key={category.label}>
-                        <div className="mb-2 flex justify-between text-sm">
-                          <span className="font-semibold text-slate-300">
-                            {category.label}
-                          </span>
-
-                          <span className="text-blue-400">
-                            {category.value}
-                          </span>
-                        </div>
-
-                        <div className="h-2 overflow-hidden rounded-full bg-[#1b2638]">
-                          <div
-                            className="h-full rounded-full bg-blue-500 transition-all"
-                            style={{ width: `${percentage}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <p className="mt-2 text-sm text-slate-500">
+                  Explore your entertainment journey.
+                </p>
               </div>
 
-              <div className="rounded-xl border border-white/10 bg-[#0b101c] p-6">
-                <h2 className="text-lg font-bold">
-                  SHOW PROGRESS
-                </h2>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {categories.map((category) => (
+                  <div
+                    key={category.label}
+                    className="group rounded-2xl border border-white/10 bg-[#0b101c] p-7 transition duration-300 hover:-translate-y-1 hover:border-blue-400/40 hover:bg-[#101a2b]"
+                  >
+                    <p className="text-xs font-bold tracking-[0.2em] text-slate-400 transition group-hover:text-blue-300">
+                      {category.label}
+                    </p>
 
-                <p className="mt-2 text-xs text-slate-500">
-                  Your television and anime tracking activity
-                </p>
-
-                <div className="mt-8 space-y-5">
-                  {[
-                    { label: "WATCHING", value: currentlyWatching },
-                    { label: "COMPLETED", value: completedShows },
-                    { label: "ON HOLD", value: onHold },
-                    { label: "DROPPED", value: dropped },
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      className="flex items-center justify-between border-b border-white/5 pb-4"
-                    >
-                      <span className="text-sm font-semibold text-slate-400">
-                        {item.label}
-                      </span>
-
-                      <span className="text-xl font-bold text-white">
-                        {item.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                    <p className="mt-5 text-5xl font-black text-white">
+                      {category.value}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           </>
