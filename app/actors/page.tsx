@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import ContentTracker from "@/components/ContentTracker";
 
 type Actor = {
   id: number;
@@ -19,6 +20,8 @@ type Credit = {
   first_air_date?: string;
   vote_average: number;
   character?: string;
+  original_language?: string;
+  genre_ids?: number[];
 };
 
 type FilterType = "all" | "movie" | "tv";
@@ -106,6 +109,23 @@ export default function ActorsPage() {
     } finally {
       setCreditsLoading(false);
     }
+  }
+
+  function getContentType(item: Credit) {
+    if (item.media_type === "movie") return "movie";
+
+    if (
+      item.original_language === "ja" &&
+      (item.genre_ids || []).includes(16)
+    ) {
+      return "anime";
+    }
+
+    if (item.original_language === "ko") {
+      return "kdrama";
+    }
+
+    return "tv";
   }
 
   const filteredCredits = credits.filter((item) => {
@@ -239,55 +259,68 @@ export default function ActorsPage() {
               <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {filteredCredits.map((item) => {
                   const isMovie = item.media_type === "movie";
+                  const contentType = getContentType(item);
 
                   return (
-                    <Link
+                    <div
                       key={`${item.media_type}-${item.id}`}
-                      href={
-                        isMovie
-                          ? `/movies/${item.id}`
-                          : `/tv/${item.id}`
-                      }
                       className="group overflow-hidden rounded-xl border border-white/10 bg-[#0b101c] transition hover:-translate-y-1 hover:border-blue-500/50"
                     >
-                      <div className="relative aspect-[2/3] overflow-hidden bg-[#111827]">
-                        {item.poster_path ? (
-                          <img
-                            src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
-                            alt={item.title || item.name || "Poster"}
-                            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-xs text-slate-500">
-                            NO POSTER
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="p-3">
-                        <h3 className="line-clamp-1 text-sm font-bold">
-                          {item.title || item.name}
-                        </h3>
-
-                        <p className="mt-1 text-xs text-slate-500">
-                          {(item.release_date || item.first_air_date || "").slice(0, 4) || "Unknown year"}
-                        </p>
-
-                        <p className="mt-2 line-clamp-1 text-xs text-blue-400">
-                          {item.character || "Cast"}
-                        </p>
-
-                        <div className="mt-3 flex justify-between text-[10px] font-bold uppercase">
-                          <span className="text-slate-400">
-                            {item.media_type}
-                          </span>
-
-                          <span className="text-yellow-400">
-                            ★ {item.vote_average.toFixed(1)}
-                          </span>
+                      <Link
+                        href={
+                          isMovie
+                            ? `/movies/${item.id}`
+                            : `/tv/${item.id}`
+                        }
+                        className="block"
+                      >
+                        <div className="relative aspect-[2/3] overflow-hidden bg-[#111827]">
+                          {item.poster_path ? (
+                            <img
+                              src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
+                              alt={item.title || item.name || "Poster"}
+                              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-xs text-slate-500">
+                              NO POSTER
+                            </div>
+                          )}
                         </div>
+
+                        <div className="p-3">
+                          <h3 className="line-clamp-1 text-sm font-bold">
+                            {item.title || item.name}
+                          </h3>
+
+                          <p className="mt-1 text-xs text-slate-500">
+                            {(item.release_date || item.first_air_date || "").slice(0, 4) || "Unknown year"}
+                          </p>
+
+                          <p className="mt-2 line-clamp-1 text-xs text-blue-400">
+                            {item.character || "Cast"}
+                          </p>
+
+                          <div className="mt-3 flex justify-between text-[10px] font-bold uppercase">
+                            <span className="text-slate-400">
+                              {item.media_type}
+                            </span>
+
+                            <span className="text-yellow-400">
+                              ★ {item.vote_average.toFixed(1)}
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+
+                      <div className="border-t border-white/10 p-3">
+                        <ContentTracker
+                          contentType={contentType}
+                          contentId={item.id}
+                          compact
+                        />
                       </div>
-                    </Link>
+                    </div>
                   );
                 })}
               </div>
