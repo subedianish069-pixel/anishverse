@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -27,6 +26,146 @@ type ContentItem = {
   contentType: ContentType;
   status: string;
 };
+
+type Detail = {
+  title: string;
+  poster_path: string | null;
+  release_date: string;
+  rating: number;
+};
+
+// ---------- Memory (fast loading) ----------
+// profileMemory keeps each finished profile while you move between pages.
+// detailMemory keeps poster, year and rating for each title.
+// It shares the same browser-tab storage as Library and Watchlist.
+
+const STORAGE_KEY = "anishverse-library-details-v1";
+
+const detailMemory = new Map<string, Detail>();
+const profileMemory = new Map<
+  string,
+  { profile: Profile; watchlist: ContentItem[]; library: ContentItem[] }
+>();
+let detailsLoadedFromStorage = false;
+
+function loadDetailsFromStorage() {
+  if (detailsLoadedFromStorage || typeof window === "undefined") return;
+  detailsLoadedFromStorage = true;
+
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+
+    const entries = JSON.parse(raw) as [string, Detail][];
+    for (const [key, value] of entries) {
+      detailMemory.set(key, value);
+    }
+  } catch {
+    // If storage is blocked or broken, we simply load from the server.
+  }
+}
+
+function saveDetailsToStorage() {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(Array.from(detailMemory.entries()))
+    );
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+async function fetchDetail(
+  contentType: ContentType,
+  id: number
+): Promise<Detail | null> {
+  const key = `${contentType === "movie" ? "movie" : "tv"}-${id}`;
+  const cached = detailMemory.get(key);
+  if (cached) return cached;
+
+  try {
+    const endpoint =
+      contentType === "movie" ? `/api/movie/${id}` : `/api/tv/${id}`;
+
+    const response = await fetch(endpoint);
+    if (!response.ok) return null;
+
+    const data = await response.json();
+
+    const detail: Detail = {
+      title: data.title || data.name || "Unknown Title",
+      poster_path: data.poster_path || null,
+      release_date: data.release_date || data.first_air_date || "",
+      rating: data.vote_average || 0,
+    };
+
+    detailMemory.set(key, detail);
+    return detail;
+  } catch {
+    return null;
+  }
+}
+
+const validTypes: ContentType[] = ["movie", "tv", "anime", "kdrama"];
+
+async function buildItems(
+  requests: { id: number; contentType: ContentType; status: string }[]
+): Promise<ContentItem[]> {
+  const built: (ContentItem | null)[] = [];
+  const groupSize = 12;
+
+  const valid = requests.filter((item) =>
+    validTypes.includes(item.contentType)
+  );
+
+  for (let i = 0; i < valid.length; i += groupSize) {
+    const group = valid.slice(i, i + groupSize);
+
+    const results = await Promise.all(
+      group.map(async (item) => {
+        const detail = await fetchDetail(item.contentType, item.id);
+        if (!detail) return null;
+
+        return {
+          id: item.id,
+          title: detail.title,
+          poster_path: detail.poster_path,
+          release_date: detail.release_date,
+          rating: detail.rating,
+          contentType: item.contentType,
+          status: item.status,
+        } as ContentItem;
+      })
+    );
+
+    built.push(...results);
+  }
+
+  return built
+    .filter((item): item is ContentItem => item !== null)
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+const filters: { label: string; value: FilterType }[] = [
+  { label: "All", value: "all" },
+  { label: "Movies", value: "movie" },
+  { label: "TV Shows", value: "tv" },
+  { label: "Anime", value: "anime" },
+  { label: "K-Dramas", value: "kdrama" },
+];
+
+function stampClass(status: string) {
+  if (status === "watched" || status === "completed") {
+    return "border-oxblood bg-oxblood/25 text-ivory";
+  }
+  if (status === "watching") {
+    return "border-copper text-copper";
+  }
+  return "border-rule text-tan";
+}
 
 function UserProfileContent() {
   const params = useParams<{ id: string }>();
@@ -117,7 +256,7 @@ function UserProfileContent() {
     let cancelled = false;
 
     async function loadProfile() {
-      setLoading(true);
+      loadDetailsFromStorage();
       setError("");
 
       const { data: authData, error: authError } =
@@ -131,14 +270,29 @@ function UserProfileContent() {
         return;
       }
 
-      setCurrentUserId(authData.user.id);
+      const viewerId = authData.user.id;
+      const isOwner = viewerId === userId;
 
-      const { data: profileData, error: profileError } =
-        await supabase
-          .from("profiles")
-          .select("id, username, full_name, avatar_url, bio")
-          .eq("id", userId)
-          .maybeSingle();
+      setCurrentUserId(viewerId);
+
+      // Show the remembered profile straight away, then refresh quietly.
+      const memoryKey = `${viewerId}:${userId}`;
+      const remembered = profileMemory.get(memoryKey);
+
+      if (remembered) {
+        setProfile(remembered.profile);
+        setWatchlist(remembered.watchlist);
+        setLibrary(remembered.library);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+
+      const { data: profileData, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, username, full_name, avatar_url, bio")
+        .eq("id", userId)
+        .maybeSingle();
 
       if (cancelled) return;
 
@@ -150,125 +304,84 @@ function UserProfileContent() {
 
       setProfile(profileData);
 
-      const [
-        { data: watchlistData, error: watchlistError },
-        { data: historyData, error: historyError },
-        { data: progressData, error: progressError },
-      ] = await Promise.all([
-        supabase
-          .from("watchlist")
-          .select("movie_id, content_type")
-          .eq("user_id", userId),
+      // Watchlist is private: only asked for on your own profile.
+      const [watchlistResult, historyResult, progressResult] =
+        await Promise.all([
+          isOwner
+            ? supabase
+                .from("watchlist")
+                .select("movie_id, content_type")
+                .eq("user_id", userId)
+            : Promise.resolve({
+                data: [] as { movie_id: number; content_type: string }[],
+                error: null,
+              }),
 
-        supabase
-          .from("watch_history")
-          .select("movie_id, content_type")
-          .eq("user_id", userId),
+          supabase
+            .from("watch_history")
+            .select("movie_id, content_type")
+            .eq("user_id", userId),
 
-        supabase
-          .from("show_progress")
-          .select("show_id, content_type, status")
-          .eq("user_id", userId),
-      ]);
+          supabase
+            .from("show_progress")
+            .select("show_id, content_type, status")
+            .eq("user_id", userId),
+        ]);
 
       if (cancelled) return;
 
-      if (watchlistError || historyError || progressError) {
+      if (
+        watchlistResult.error ||
+        historyResult.error ||
+        progressResult.error
+      ) {
         setError(
-          watchlistError?.message ||
-          historyError?.message ||
-          progressError?.message ||
-          "Unable to load profile records."
+          watchlistResult.error?.message ||
+            historyResult.error?.message ||
+            progressResult.error?.message ||
+            "Unable to load profile records."
         );
         setLoading(false);
         return;
       }
 
-      async function getDetails(
-        id: number,
-        contentType: ContentType,
-        status: string
-      ): Promise<ContentItem | null> {
-        try {
-          const endpoint =
-            contentType === "movie"
-              ? `/api/movie/${id}`
-              : `/api/tv/${id}`;
-
-          const response = await fetch(endpoint);
-
-          if (!response.ok) return null;
-
-          const data = await response.json();
-
-          return {
-            id,
-            title: data.title || data.name || "Unknown Title",
-            poster_path: data.poster_path || null,
-            release_date:
-              data.release_date || data.first_air_date || "",
-            rating: data.vote_average || 0,
-            contentType,
-            status,
-          };
-        } catch {
-          return null;
-        }
-      }
-
-      const validTypes: ContentType[] = [
-        "movie",
-        "tv",
-        "anime",
-        "kdrama",
-      ];
-
-      const watchlistResults = await Promise.all(
-        (watchlistData || []).map((item) => {
-          const type = item.content_type as ContentType;
-
-          if (!validTypes.includes(type)) return null;
-
-          return getDetails(item.movie_id, type, "watchlist");
-        })
-      );
+      const watchlistRequests = (watchlistResult.data || []).map((item) => ({
+        id: item.movie_id,
+        contentType: item.content_type as ContentType,
+        status: "watchlist",
+      }));
 
       const libraryRequests = [
-        ...(historyData || []).map((item) => ({
+        ...(historyResult.data || []).map((item) => ({
           id: item.movie_id,
           contentType: item.content_type as ContentType,
           status: "completed",
         })),
 
-        ...(progressData || []).map((item) => ({
+        ...(progressResult.data || []).map((item) => ({
           id: item.show_id,
           contentType: item.content_type as ContentType,
-          status: item.status,
+          status: item.status as string,
         })),
       ];
 
-      const libraryResults = await Promise.all(
-        libraryRequests.map((item) => {
-          if (!validTypes.includes(item.contentType)) return null;
-
-          return getDetails(item.id, item.contentType, item.status);
-        })
-      );
+      const [watchlistItems, libraryItems] = await Promise.all([
+        buildItems(watchlistRequests),
+        buildItems(libraryRequests),
+      ]);
 
       if (cancelled) return;
 
-      setWatchlist(
-        watchlistResults
-          .filter((item): item is ContentItem => item !== null)
-          .sort((a, b) => a.title.localeCompare(b.title))
-      );
+      saveDetailsToStorage();
 
-      setLibrary(
-        libraryResults
-          .filter((item): item is ContentItem => item !== null)
-          .sort((a, b) => a.title.localeCompare(b.title))
-      );
+      profileMemory.set(memoryKey, {
+        profile: profileData,
+        watchlist: watchlistItems,
+        library: libraryItems,
+      });
 
+      setWatchlist(watchlistItems);
+      setLibrary(libraryItems);
       setLoading(false);
     }
 
@@ -279,272 +392,359 @@ function UserProfileContent() {
     };
   }, [userId]);
 
-  const currentItems =
-    activeTab === "watchlist" ? watchlist : library;
+  const isOwner = !!profile && profile.id === currentUserId;
+
+  // Visitors only ever see the Library
+  const tab: TabType = isOwner ? activeTab : "library";
+
+  const currentItems = tab === "watchlist" ? watchlist : library;
+
+  const counts: Record<FilterType, number> = {
+    all: currentItems.length,
+    movie: currentItems.filter((item) => item.contentType === "movie").length,
+    tv: currentItems.filter((item) => item.contentType === "tv").length,
+    anime: currentItems.filter((item) => item.contentType === "anime").length,
+    kdrama: currentItems.filter((item) => item.contentType === "kdrama")
+      .length,
+  };
 
   const filteredItems =
     filter === "all"
       ? currentItems
-      : currentItems.filter(
-          (item) => item.contentType === filter
-        );
+      : currentItems.filter((item) => item.contentType === filter);
 
-  const filters: { label: string; value: FilterType }[] = [
-    { label: "ALL", value: "all" },
-    { label: "MOVIES", value: "movie" },
-    { label: "TV SHOWS", value: "tv" },
-    { label: "ANIME", value: "anime" },
-    { label: "K-DRAMAS", value: "kdrama" },
-  ];
+  const completedCount = library.filter(
+    (item) => item.status === "completed"
+  ).length;
+
+  const gridClass =
+    "grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7";
+
+  const tabButton = (active: boolean) =>
+    `relative px-4 pb-3 pt-4 text-xs font-medium uppercase tracking-label transition-colors duration-200 ease-soft ${
+      active ? "bg-umber text-ivory" : "text-tan hover:text-ivory"
+    }`;
 
   return (
-    <main className="min-h-screen bg-[#050914] text-white">
-      <header className="border-b border-white/10 bg-[#080e1b] px-6 py-8 md:px-12">
-        <Link
-          href="/"
-          className="text-sm font-semibold text-blue-400 hover:text-blue-300"
-        >
-          ← BACK TO ANISHVERSE
-        </Link>
+    <main className="min-h-screen bg-transparent text-ivory">
+      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14">
+        {/* TOP */}
 
-        {loading ? (
-          <p className="mx-auto mt-16 max-w-7xl text-slate-400">
-            Loading profile...
-          </p>
-        ) : error ? (
-          <p className="mx-auto mt-16 max-w-7xl text-red-400">
-            {error}
-          </p>
-        ) : profile ? (
-          <div className="mx-auto mt-12 flex max-w-7xl flex-col gap-6 sm:flex-row sm:items-center">
-            <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-blue-500/40 bg-[#111827] text-4xl font-black text-blue-400">
-              {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt="Profile"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                (profile.username || "U")
-                  .charAt(0)
-                  .toUpperCase()
-              )}
+        <header>
+          <Link
+            href="/"
+            className="font-mono text-[11px] uppercase tracking-label text-tan transition-colors duration-200 hover:text-copper"
+          >
+            ← Discover
+          </Link>
+
+          {loading ? (
+            <div className="mt-10 flex items-end gap-6" aria-hidden="true">
+              <div className="sp-skeleton h-36 w-28 rounded-sm bg-leather md:h-52 md:w-36" />
+              <div className="flex-1">
+                <div className="sp-skeleton h-3 w-32 rounded-sm bg-leather" />
+                <div className="sp-skeleton mt-4 h-12 w-64 rounded-sm bg-leather" />
+              </div>
             </div>
-
-            <div>
-              <p className="text-xs font-bold tracking-[0.35em] text-blue-400">
-                ANISHVERSE MEMBER
-              </p>
-
-              <h1 className="mt-3 text-4xl font-black md:text-5xl">
-                {profile.username || "USER"}
-              </h1>
-
-              {profile.username && (
-                <p className="mt-2 text-sm text-blue-400">
-                  @{profile.username}
-                </p>
-              )}
-
-              {profile.id === currentUserId && (
-                <div className="mt-5">
-                  <button
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    className="rounded-lg border border-red-500/40 bg-red-500/10 px-5 py-3 text-xs font-bold tracking-wider text-red-400 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
-                  >
-                    {loggingOut ? "LOGGING OUT..." : "LOG OUT"}
-                  </button>
-
-                  {logoutError && (
-                    <p className="mt-2 text-sm text-red-400">
-                      {logoutError}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        ) : null}
-      </header>
-
-      {!loading && !error && profile && (
-        <section className="mx-auto max-w-7xl px-6 py-10 md:px-12">
-
-          {profile.id === currentUserId && !profile.username && (
-            <div className="mb-10 max-w-xl rounded-2xl border border-blue-500/30 bg-[#0b1425] p-6">
-              <h2 className="text-xl font-bold">
-                Set Your Username
-              </h2>
-
-              <p className="mt-2 text-sm text-slate-400">
-                Choose a unique username for your ANISHVERSE profile.
-              </p>
-
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                <input
-                  type="text"
-                  value={usernameInput}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  placeholder="Enter username"
-                  maxLength={20}
-                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#050914] px-4 py-3 text-sm text-white outline-none focus:border-blue-500"
-                />
-
-                <button
-                  onClick={saveUsername}
-                  disabled={savingUsername}
-                  className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-blue-500 disabled:opacity-50"
-                >
-                  {savingUsername ? "SAVING..." : "SAVE USERNAME"}
-                </button>
+          ) : error ? (
+            <p role="alert" className="mt-12 text-sm text-[#E07A85]">
+              {error}
+            </p>
+          ) : profile ? (
+            <div className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-end md:gap-8">
+              <div className="w-28 shrink-0 overflow-hidden rounded-sm border border-rule bg-umber shadow-poster md:w-36">
+                {profile.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt="Profile"
+                    className="aspect-square w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex aspect-square w-full items-center justify-center font-display text-6xl text-copper">
+                    {(profile.username || "U").charAt(0).toUpperCase()}
+                  </div>
+                )}
               </div>
 
-              {usernameError && (
-                <p className="mt-3 text-sm text-red-400">
-                  {usernameError}
+              <div className="min-w-0 pb-1">
+                <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+                  Anishverse member
                 </p>
-              )}
 
-              {usernameSuccess && (
-                <p className="mt-3 text-sm text-green-400">
-                  {usernameSuccess}
+                <h1 className="mt-3 break-words font-display text-5xl leading-none md:text-6xl">
+                  {profile.username || "User"}
+                </h1>
+
+                {profile.username && (
+                  <p className="mt-3 font-mono text-xs uppercase tracking-label text-copper">
+                    @{profile.username}
+                  </p>
+                )}
+
+                {profile.bio && (
+                  <p className="mt-4 max-w-xl text-sm leading-6 text-tan">
+                    {profile.bio}
+                  </p>
+                )}
+
+                {isOwner && (
+                  <div className="mt-6">
+                    <button
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                      className="rounded-sm border border-oxblood px-5 py-2.5 text-[11px] font-semibold uppercase tracking-label text-ivory transition-colors duration-200 ease-soft hover:bg-oxblood disabled:opacity-50"
+                    >
+                      {loggingOut ? "Logging out..." : "Log out"}
+                    </button>
+
+                    {logoutError && (
+                      <p className="mt-2 text-sm text-[#E07A85]">
+                        {logoutError}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </header>
+
+        {!loading && !error && profile && (
+          <>
+            {/* SET USERNAME (own profile, only if none yet) */}
+
+            {isOwner && !profile.username && (
+              <section className="mt-12 max-w-xl rounded-sm border border-rule bg-umber p-6">
+                <h2 className="font-display text-3xl">Set your username</h2>
+
+                <p className="mt-2 text-sm text-tan">
+                  Choose a unique username for your Anishverse profile.
                 </p>
-              )}
-            </div>
-          )}
 
-          <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-white/10 bg-[#0b101c] p-5">
-              <p className="text-xs font-bold text-slate-500">WATCHLIST</p>
-              <p className="mt-2 text-3xl font-black">{watchlist.length}</p>
-            </div>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <input
+                    type="text"
+                    aria-label="Username"
+                    value={usernameInput}
+                    onChange={(e) => setUsernameInput(e.target.value)}
+                    placeholder="Enter username"
+                    maxLength={20}
+                    className="min-w-0 flex-1 border-0 border-b border-rule bg-transparent py-3 text-sm text-ivory outline-none transition-colors duration-200 placeholder:text-tan/60 focus:border-copper"
+                  />
 
-            <div className="rounded-xl border border-white/10 bg-[#0b101c] p-5">
-              <p className="text-xs font-bold text-slate-500">LIBRARY</p>
-              <p className="mt-2 text-3xl font-black">{library.length}</p>
-            </div>
+                  <button
+                    onClick={saveUsername}
+                    disabled={savingUsername}
+                    className="rounded-sm bg-copper px-6 py-3 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active disabled:opacity-50"
+                  >
+                    {savingUsername ? "Saving..." : "Save username"}
+                  </button>
+                </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0b101c] p-5">
-              <p className="text-xs font-bold text-slate-500">COMPLETED</p>
-              <p className="mt-2 text-3xl font-black">
-                {library.filter((item) => item.status === "completed").length}
-              </p>
-            </div>
-          </div>
+                {usernameError && (
+                  <p role="alert" className="mt-3 text-sm text-[#E07A85]">
+                    {usernameError}
+                  </p>
+                )}
 
-          <div className="mb-8 flex flex-wrap gap-3">
-            <button
-              onClick={() => {
-                setActiveTab("watchlist");
-                setFilter("all");
-              }}
-              className={`rounded-lg px-6 py-3 text-xs font-bold tracking-wider transition ${
-                activeTab === "watchlist"
-                  ? "bg-blue-500 text-white"
-                  : "border border-white/10 bg-[#0b101c] text-slate-400 hover:text-white"
+                {usernameSuccess && (
+                  <p className="mt-3 text-sm text-copper">{usernameSuccess}</p>
+                )}
+              </section>
+            )}
+
+            {/* NUMBERS */}
+
+            <div
+              className={`mt-12 grid border-y border-rule ${
+                isOwner ? "grid-cols-3" : "grid-cols-2"
               }`}
             >
-              WATCHLIST
-            </button>
+              {isOwner && (
+                <div className="py-6 pr-4">
+                  <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+                    Watchlist
+                  </p>
+                  <p className="mt-3 font-display text-5xl leading-none">
+                    {watchlist.length}
+                  </p>
+                </div>
+              )}
 
-            <button
-              onClick={() => {
-                setActiveTab("library");
-                setFilter("all");
-              }}
-              className={`rounded-lg px-6 py-3 text-xs font-bold tracking-wider transition ${
-                activeTab === "library"
-                  ? "bg-blue-500 text-white"
-                  : "border border-white/10 bg-[#0b101c] text-slate-400 hover:text-white"
-              }`}
-            >
-              MY LIBRARY
-            </button>
-          </div>
-
-          <div className="mb-8 flex flex-wrap gap-3">
-            {filters.map((item) => (
-              <button
-                key={item.value}
-                onClick={() => setFilter(item.value)}
-                className={`rounded-lg px-5 py-3 text-xs font-bold tracking-wider transition ${
-                  filter === item.value
-                    ? "bg-blue-500 text-white"
-                    : "border border-white/10 bg-[#0b101c] text-slate-400 hover:border-blue-500 hover:text-white"
+              <div
+                className={`py-6 ${
+                  isOwner ? "border-l border-rule pl-4 md:pl-6" : "pr-4"
                 }`}
               >
-                {item.label}
-              </button>
-            ))}
-          </div>
+                <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+                  Library
+                </p>
+                <p className="mt-3 font-display text-5xl leading-none">
+                  {library.length}
+                </p>
+              </div>
 
-          {filteredItems.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0b101c] px-6 py-20 text-center">
-              <h2 className="text-2xl font-bold">Nothing here yet</h2>
-              <p className="mt-3 text-sm text-slate-400">
-                This section doesn't have any titles yet.
-              </p>
+              <div className="border-l border-rule py-6 pl-4 md:pl-6">
+                <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+                  Completed
+                </p>
+                <p className="mt-3 font-display text-5xl leading-none">
+                  {completedCount}
+                </p>
+              </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {filteredItems.map((item) => (
-                <Link
-                  key={`${item.contentType}-${item.id}-${item.status}`}
-                  href={
-                    item.contentType === "movie"
-                      ? `/movies/${item.id}`
-                      : `/tv/${item.id}`
-                  }
-                  className="group overflow-hidden rounded-xl border border-white/10 bg-[#0b101c] transition duration-300 hover:-translate-y-1 hover:border-blue-500/50"
+
+            {/* MAIN TABS (watchlist is only for the owner) */}
+
+            <div className="mt-12 flex flex-wrap gap-x-1 border-b border-rule">
+              {isOwner && (
+                <button
+                  onClick={() => {
+                    setActiveTab("watchlist");
+                    setFilter("all");
+                  }}
+                  aria-pressed={tab === "watchlist"}
+                  className={tabButton(tab === "watchlist")}
                 >
-                  <div className="relative aspect-[2/3] overflow-hidden bg-[#111827]">
-                    {item.poster_path ? (
-                      <img
-                        src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
-                        alt={item.title}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-sm text-slate-500">
-                        NO POSTER
-                      </div>
-                    )}
+                  {tab === "watchlist" && (
+                    <span className="absolute inset-x-0 top-0 h-0.5 bg-copper" />
+                  )}
+                  Watchlist
+                  <span
+                    className={`ml-2 font-mono text-[11px] ${
+                      tab === "watchlist" ? "text-copper" : "text-tan/70"
+                    }`}
+                  >
+                    {watchlist.length}
+                  </span>
+                </button>
+              )}
 
-                    <div className="absolute left-2 top-2 rounded bg-black/80 px-2 py-1 text-[10px] font-bold uppercase text-blue-300">
-                      {item.contentType}
-                    </div>
-                  </div>
-
-                  <div className="p-3">
-                    <h3 className="line-clamp-1 text-sm font-bold">
-                      {item.title}
-                    </h3>
-
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.release_date
-                        ? item.release_date.slice(0, 4)
-                        : "Release date unknown"}
-                    </p>
-
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase text-blue-400">
-                        {activeTab === "watchlist"
-                          ? "IN WATCHLIST"
-                          : item.status.replace("_", " ")}
-                      </span>
-
-                      <span className="text-xs text-yellow-400">
-                        ★ {item.rating.toFixed(1)}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
+              <button
+                onClick={() => {
+                  setActiveTab("library");
+                  setFilter("all");
+                }}
+                aria-pressed={tab === "library"}
+                className={tabButton(tab === "library")}
+              >
+                {tab === "library" && (
+                  <span className="absolute inset-x-0 top-0 h-0.5 bg-copper" />
+                )}
+                Library
+                <span
+                  className={`ml-2 font-mono text-[11px] ${
+                    tab === "library" ? "text-copper" : "text-tan/70"
+                  }`}
+                >
+                  {library.length}
+                </span>
+              </button>
             </div>
-          )}
-        </section>
-      )}
+
+            {/* CATEGORY TABS WITH COUNTS */}
+
+            <div
+              role="group"
+              aria-label="Category"
+              className="mt-6 flex flex-wrap gap-x-6 gap-y-2"
+            >
+              {filters.map((item) => {
+                const active = filter === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    onClick={() => setFilter(item.value)}
+                    aria-pressed={active}
+                    className={`relative pb-2 text-xs font-medium uppercase tracking-label transition-colors duration-200 ease-soft ${
+                      active ? "text-ivory" : "text-tan hover:text-ivory"
+                    }`}
+                  >
+                    {item.label}
+                    <span
+                      className={`ml-2 font-mono text-[11px] ${
+                        active ? "text-copper" : "text-tan/70"
+                      }`}
+                    >
+                      {counts[item.value]}
+                    </span>
+                    {active && (
+                      <span className="absolute inset-x-0 bottom-0 h-0.5 bg-copper" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* TITLES */}
+
+            <section className="mt-10">
+              {filteredItems.length === 0 ? (
+                <div className="py-16 text-center">
+                  <h2 className="font-display text-3xl">Nothing here yet</h2>
+                  <p className="mt-3 text-sm text-tan">
+                    This section doesn&rsquo;t have any titles yet.
+                  </p>
+                </div>
+              ) : (
+                <div className={gridClass}>
+                  {filteredItems.map((item) => (
+                    <Link
+                      key={`${item.contentType}-${item.id}-${item.status}`}
+                      href={
+                        item.contentType === "movie"
+                          ? `/movies/${item.id}`
+                          : `/tv/${item.id}`
+                      }
+                      className="reveal group block min-w-0"
+                    >
+                      <div className="tilt relative aspect-[2/3] overflow-hidden rounded-sm border border-rule bg-leather shadow-poster hover:shadow-lift">
+                        {item.poster_path ? (
+                          <img
+                            src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
+                            alt={item.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center p-3 text-center text-xs text-tan">
+                            No poster
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-3">
+                        <h3 className="truncate text-sm font-semibold text-ivory transition-colors duration-200 group-hover:text-copper">
+                          {item.title}
+                        </h3>
+
+                        <p className="mt-1 font-mono text-[11px] uppercase tracking-label text-tan">
+                          {item.release_date
+                            ? item.release_date.slice(0, 4)
+                            : "N/A"}{" "}
+                          · {item.rating.toFixed(1)}
+                        </p>
+
+                        <span
+                          className={`mt-2 inline-block rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-label ${
+                            tab === "watchlist"
+                              ? "border-copper text-copper"
+                              : stampClass(item.status)
+                          }`}
+                        >
+                          {tab === "watchlist"
+                            ? "In watchlist"
+                            : item.status.replace("_", " ")}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
     </main>
   );
 }
@@ -553,7 +753,7 @@ export default function UserProfilePage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-[#050914] px-6 py-20 text-slate-400">
+        <main className="min-h-screen bg-transparent px-6 py-20 text-sm text-tan">
           Loading profile...
         </main>
       }

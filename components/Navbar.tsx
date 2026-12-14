@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -28,69 +27,97 @@ function NavbarLinks() {
   }, []);
 
   const links = [
-    { name: "Discover", href: "/" },
-    { name: "My Library", href: "/library" },
-    { name: "Watchlist", href: "/watchlist" },
-    { name: "Actors", href: "/actors" },
-    { name: "Statistics", href: "/statistics" },
-    { name: "People", href: "/people" },
+    { name: "Discover", short: "Discover", href: "/" },
+    { name: "My Library", short: "Library", href: "/library" },
+    { name: "Watchlist", short: "Watchlist", href: "/watchlist" },
+    { name: "Actors", short: "Actors", href: "/actors" },
+    { name: "Statistics", short: "Stats", href: "/statistics" },
+    { name: "People", short: "People", href: "/people" },
   ];
 
+  const allLinks = userId
+    ? [
+        ...links,
+        { name: "Profile", short: "Profile", href: `/profile/${userId}` },
+      ]
+    : links;
+
   return (
-    <nav className="sticky top-0 z-50 border-b border-white/10 bg-[#080e1b]/95 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+    <>
+      {/* Top bar (tablet and desktop) */}
+      <header className="sticky top-0 z-50 border-b border-rule bg-charcoal/90 backdrop-blur-md">
+        <nav
+          aria-label="Main"
+          className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-6"
+        >
+          <Link href="/" className="flex shrink-0 items-center gap-3">
+            <Image
+              src="/anishverse-av-monogram.png"
+              alt="ANISHVERSE Logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 object-contain mix-blend-screen"
+            />
+            <span className="font-display text-2xl uppercase tracking-[0.08em] text-ivory">
+              Anishverse
+            </span>
+          </Link>
 
-        <Link href="/" className="flex shrink-0 items-center gap-3">
-          <Image
-            src="/anishverse-av-monogram.png"
-            alt="ANISHVERSE Logo"
-            width={44}
-            height={44}
-            className="object-contain mix-blend-screen"
-          />
+          <div className="hidden h-full items-stretch gap-1 md:flex">
+            {allLinks.map((link) => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex items-center px-3 text-xs font-medium uppercase tracking-label transition-colors duration-200 ease-soft ${
+                    active ? "text-ivory" : "text-tan hover:text-ivory"
+                  }`}
+                >
+                  {link.name}
+                  {active && (
+                    <span className="absolute inset-x-3 bottom-0 h-0.5 bg-copper" />
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      </header>
 
-          <span className="text-2xl font-bold tracking-wider text-white">
-            ANISHVERSE
-          </span>
-        </Link>
-
-        <div className="flex flex-wrap items-center gap-6">
-          {links.map((link) => (
+      {/* Bottom bar (phones) */}
+      <nav
+        aria-label="Main (mobile)"
+        className="fixed inset-x-0 bottom-0 z-50 flex border-t border-rule bg-charcoal/95 backdrop-blur-md md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
+        {allLinks.map((link) => {
+          const active = pathname === link.href;
+          return (
             <Link
               key={link.href}
               href={link.href}
-              className={`text-sm transition-colors ${
-                pathname === link.href
-                  ? "text-blue-400"
-                  : "text-gray-400 hover:text-white"
+              aria-current={active ? "page" : undefined}
+              className={`relative flex-1 py-3.5 text-center text-[10px] font-medium uppercase tracking-label transition-colors duration-200 ease-soft ${
+                active ? "text-copper" : "text-tan"
               }`}
             >
-              {link.name}
+              {active && (
+                <span className="absolute inset-x-3 top-0 h-0.5 bg-copper" />
+              )}
+              {link.short}
             </Link>
-          ))}
-
-          {userId && (
-            <Link
-              href={`/profile/${userId}`}
-              className={`text-sm transition-colors ${
-                pathname === `/profile/${userId}`
-                  ? "text-blue-400"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              Profile
-            </Link>
-          )}
-        </div>
-
-      </div>
-    </nav>
+          );
+        })}
+      </nav>
+    </>
   );
 }
 
 export default function Navbar() {
   return (
-    <Suspense fallback={<div className="h-16 bg-[#080e1b]" />}>
+    <Suspense fallback={<div className="h-16 border-b border-rule bg-charcoal" />}>
       <NavbarLinks />
     </Suspense>
   );

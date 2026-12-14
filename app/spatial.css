@@ -1,0 +1,116 @@
+/* ANISHVERSE Projection Room: base background, depth layer, poster tilt, motion */
+:root {
+  --px: 0;
+  --py: 0;
+}
+
+html body {
+  background-color: hsl(var(--pr-charcoal));
+  color: hsl(var(--pr-ivory));
+}
+
+::selection {
+  background: hsl(var(--pr-copper) / 0.35);
+  color: hsl(var(--pr-ivory));
+}
+
+/* Background layer: one faint projector light and dark edges */
+.sp-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sp-beam {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: -20%;
+  height: 80%;
+  background: radial-gradient(
+    ellipse 55% 60% at 50% 0%,
+    hsl(var(--pr-copper) / 0.1),
+    transparent 70%
+  );
+  transform: translate(calc(var(--px) * -14px), calc(var(--py) * -8px));
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.sp-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    transparent 55%,
+    rgba(0, 0, 0, 0.35) 100%
+  );
+}
+
+/* Poster tilt */
+.tilt {
+  transition-property: transform, box-shadow;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+a:focus-visible,
+button:focus-visible,
+[role="link"]:focus-visible,
+.tilt:focus-visible {
+  outline: 2px solid hsl(var(--pr-copper));
+  outline-offset: 2px;
+}
+
+/* Soft loading shapes */
+@keyframes sp-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.sp-skeleton {
+  animation: sp-pulse 1.6s ease-in-out infinite;
+}
+
+/* Fade-up on scroll (only where the browser supports it) */
+@keyframes sp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: sp-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-beam {
+    transform: none;
+    transition: none;
+  }
+  .sp-skeleton {
+    animation: none;
+  }
+  .tilt {
+    transform: none !important;
+    transition: none;
+  }
+}

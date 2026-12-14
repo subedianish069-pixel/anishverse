@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -21,6 +20,7 @@ export default function StatisticsPage() {
   const [showProgress, setShowProgress] = useState<ShowProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     async function loadStatistics() {
@@ -32,6 +32,7 @@ export default function StatisticsPage() {
         } = await supabase.auth.getUser();
 
         if (!user) {
+          setSignedOut(true);
           setError("Please sign in to view your statistics.");
           return;
         }
@@ -64,6 +65,8 @@ export default function StatisticsPage() {
     loadStatistics();
   }, []);
 
+  // ---------- Same counting rules as before ----------
+
   const totalMovies = watchedMovies.filter(
     (item) => item.content_type === "movie"
   ).length;
@@ -84,115 +87,174 @@ export default function StatisticsPage() {
     (item) => item.content_type === "kdrama"
   ).length;
 
-  const totalWatched =
-    totalMovies + completedItems.length;
+  const totalWatched = totalMovies + completedItems.length;
+
+  // ---------- New: shows still in progress ----------
+
+  const inProgress = showProgress.filter(
+    (item) => item.status === "watching"
+  ).length;
+  const onHold = showProgress.filter(
+    (item) => item.status === "on_hold"
+  ).length;
+  const dropped = showProgress.filter(
+    (item) => item.status === "dropped"
+  ).length;
 
   const categories = [
-    { label: "MOVIES", value: totalMovies },
-    { label: "TV SHOWS", value: totalTV },
-    { label: "ANIME", value: totalAnime },
-    { label: "K-DRAMAS", value: totalKDrama },
+    { label: "Movies", value: totalMovies, dot: "bg-copper" },
+    { label: "TV Shows", value: totalTV, dot: "bg-oxblood" },
+    { label: "Anime", value: totalAnime, dot: "bg-[#7C8A63]" },
+    { label: "K-Dramas", value: totalKDrama, dot: "bg-tan" },
   ];
+
+  const stripSummary = categories
+    .map((category) => `${category.label}: ${category.value}`)
+    .join(", ");
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#050914] text-slate-400">
-        Loading your statistics...
+      <main className="min-h-screen bg-transparent text-ivory">
+        <div className="mx-auto max-w-[1100px] px-5 py-10 md:px-10 md:py-14">
+          <p role="status" className="sr-only">
+            Loading your statistics
+          </p>
+          <div aria-hidden="true">
+            <div className="sp-skeleton h-3 w-40 rounded-sm bg-leather" />
+            <div className="sp-skeleton mt-4 h-14 w-72 rounded-sm bg-leather" />
+            <div className="sp-skeleton mt-16 h-28 w-48 rounded-sm bg-leather" />
+          </div>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#050914] text-white">
-      <header className="border-b border-white/10 bg-[#080e1b] px-6 py-8 md:px-12">
-        <Link
-          href="/"
-          className="text-sm font-semibold text-blue-400 transition hover:text-blue-300"
-        >
-          ← BACK TO ANISHVERSE
-        </Link>
+    <main className="min-h-screen bg-transparent text-ivory">
+      <div className="mx-auto max-w-[1100px] px-5 py-10 md:px-10 md:py-14">
+        {/* TITLE */}
 
-        <div className="mx-auto mt-12 max-w-7xl">
-          <p className="text-xs font-bold tracking-[0.35em] text-blue-400">
-            YOUR ENTERTAINMENT JOURNEY
+        <header>
+          <Link
+            href="/"
+            className="font-mono text-[11px] uppercase tracking-label text-tan transition-colors duration-200 hover:text-copper"
+          >
+            ← Discover
+          </Link>
+
+          <p className="mt-8 font-mono text-[11px] uppercase tracking-label text-tan">
+            Your entertainment journey
           </p>
-
-          <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">
-            STATISTICS
+          <h1 className="mt-3 font-display text-5xl leading-none md:text-6xl">
+            Statistics
           </h1>
-
-          <p className="mt-4 max-w-xl text-sm leading-6 text-slate-400">
-            Every story you've watched, all in one place.
+          <p className="mt-4 text-sm text-tan">
+            Every story you&rsquo;ve watched, all in one place.
           </p>
-        </div>
-      </header>
+        </header>
 
-      <section className="mx-auto max-w-7xl px-6 py-12 md:px-12">
-        {error ? (
-          <p className="py-20 text-center text-red-400">{error}</p>
-        ) : (
-          <>
-            {/* TOTAL WATCHED */}
+        <section className="mt-14">
+          {error ? (
+            <div className="py-16 text-center">
+              <p role="alert" className="text-sm text-[#E07A85]">
+                {error}
+              </p>
+              {signedOut && (
+                <Link
+                  href="/login"
+                  className="mt-6 inline-block rounded-sm bg-copper px-6 py-3 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active"
+                >
+                  Sign in
+                </Link>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* TOTAL WATCHED */}
 
-            <div className="relative overflow-hidden rounded-2xl border border-blue-400/20 bg-gradient-to-br from-[#142747] via-[#0d192d] to-[#0b101c] px-6 py-12 text-center shadow-xl shadow-blue-950/20 md:py-16">
-              <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-500/10 blur-[90px]" />
-
-              <div className="relative">
-                <p className="text-xs font-bold tracking-[0.3em] text-blue-300">
-                  YOUR ENTERTAINMENT COLLECTION
-                </p>
-
-                <p className="mt-5 text-6xl font-black tracking-tight text-white md:text-8xl">
+              <div className="reveal border-y border-copper/40 py-14 text-center md:py-20">
+                <p className="font-display text-8xl leading-none text-ivory md:text-[10rem]">
                   {totalWatched}
                 </p>
-
-                <p className="mt-3 text-sm font-bold tracking-[0.25em] text-blue-400">
-                  TOTAL WATCHED
+                <p className="mt-6 font-mono text-xs uppercase tracking-label text-copper">
+                  Total watched
                 </p>
-
-                <p className="mt-3 text-xs text-slate-400">
+                <p className="mt-2 text-xs text-tan">
                   Movies and completed shows
                 </p>
               </div>
-            </div>
 
-            {/* CATEGORY BREAKDOWN */}
+              {/* FILM STRIP */}
 
-            <div className="mt-14">
-              <div className="mb-7">
-                <p className="text-xs font-bold tracking-[0.3em] text-blue-400">
-                  YOUR COLLECTION
-                </p>
-
-                <h2 className="mt-2 text-2xl font-bold">
-                  Watched by Category
-                </h2>
-
-                <p className="mt-2 text-sm text-slate-500">
-                  Explore your entertainment journey.
-                </p>
+              <div className="reveal mt-14">
+                {totalWatched > 0 ? (
+                  <div
+                    role="img"
+                    aria-label={`Watched by category. ${stripSummary}`}
+                    className="flex h-7 w-full gap-0.5 overflow-hidden rounded-sm"
+                  >
+                    {categories
+                      .filter((category) => category.value > 0)
+                      .map((category) => (
+                        <div
+                          key={category.label}
+                          style={{ flexGrow: category.value, flexBasis: 0 }}
+                          className={category.dot}
+                          title={`${category.label}: ${category.value}`}
+                        />
+                      ))}
+                  </div>
+                ) : (
+                  <div className="flex h-7 w-full items-center rounded-sm border border-dashed border-rule px-3 font-mono text-[11px] uppercase tracking-label text-tan">
+                    Nothing watched yet
+                  </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {/* CATEGORY NUMBERS */}
+
+              <div className="reveal mt-8 grid grid-cols-2 md:grid-cols-4">
                 {categories.map((category) => (
                   <div
                     key={category.label}
-                    className="group rounded-2xl border border-white/10 bg-[#0b101c] p-7 transition duration-300 hover:-translate-y-1 hover:border-blue-400/40 hover:bg-[#101a2b]"
+                    className="border-t border-rule py-6 pr-4 md:border-l md:border-t-0 md:py-2 md:pl-6 md:pr-2 md:first:border-l-0 md:first:pl-0"
                   >
-                    <p className="text-xs font-bold tracking-[0.2em] text-slate-400 transition group-hover:text-blue-300">
+                    <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-label text-tan">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${category.dot}`}
+                      />
                       {category.label}
                     </p>
-
-                    <p className="mt-5 text-5xl font-black text-white">
+                    <p className="mt-3 font-display text-6xl leading-none text-ivory">
                       {category.value}
                     </p>
                   </div>
                 ))}
               </div>
-            </div>
-          </>
-        )}
-      </section>
+
+              {/* IN PROGRESS LINE */}
+
+              <div className="reveal mt-12 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-t border-rule pt-6">
+                <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+                  Shows
+                </p>
+
+                <p className="font-mono text-xs uppercase tracking-label text-ivory">
+                  <span className="text-copper">In progress</span>{" "}
+                  <span className="ml-1 text-base">{inProgress}</span>
+                </p>
+                <p className="font-mono text-xs uppercase tracking-label text-tan">
+                  On hold <span className="ml-1 text-base text-ivory">{onHold}</span>
+                </p>
+                <p className="font-mono text-xs uppercase tracking-label text-tan">
+                  Dropped <span className="ml-1 text-base text-ivory">{dropped}</span>
+                </p>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

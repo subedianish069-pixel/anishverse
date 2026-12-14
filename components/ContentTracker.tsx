@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -235,7 +234,7 @@ export default function ContentTracker({
 
   if (loading) {
     return (
-      <div className="mt-4 text-xs text-slate-400">
+      <div className="mt-4 font-mono text-[11px] uppercase tracking-label text-tan">
         Loading tracker...
       </div>
     );
@@ -247,19 +246,19 @@ export default function ContentTracker({
         className={
           compact
             ? "mt-3"
-            : "mt-8 rounded-xl border border-white/10 bg-[#0b101c] p-6"
+            : "mt-8 rounded-sm border border-rule bg-umber p-6"
         }
       >
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-tan">
           Sign in to track your entertainment.
         </p>
 
         <Link
           href="/login"
           onClick={(e) => e.stopPropagation()}
-          className="mt-3 inline-block rounded-lg bg-blue-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-blue-600"
+          className="mt-3 inline-block rounded-sm bg-copper px-4 py-2 text-[11px] font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active"
         >
-          SIGN IN
+          Sign in
         </Link>
       </div>
     );
@@ -275,24 +274,24 @@ export default function ContentTracker({
           <button
             onClick={toggleWatched}
             disabled={saving}
-            className={`w-full rounded-lg px-3 py-2.5 text-xs font-bold transition disabled:opacity-50 ${
+            className={`w-full rounded-sm px-3 py-2.5 text-[11px] font-semibold uppercase tracking-label transition-colors duration-200 ease-soft disabled:opacity-50 ${
               watched
-                ? "border border-green-500/40 bg-green-500/10 text-green-400"
-                : "bg-blue-500 text-white hover:bg-blue-600"
+                ? "border border-oxblood bg-oxblood/25 text-ivory"
+                : "bg-copper text-charcoal hover:bg-copper-hover active:bg-copper-active"
             }`}
           >
             {saving
-              ? "SAVING..."
+              ? "Saving..."
               : watched
-                ? "✓ WATCHED"
-                : "MARK AS WATCHED"}
+                ? "✓ Watched"
+                : "Mark as watched"}
           </button>
         ) : (
           <select
             value={status}
             onChange={(e) => updateStatus(e.target.value)}
             disabled={saving}
-            className="w-full rounded-lg border border-white/10 bg-[#050914] px-3 py-2.5 text-xs text-white outline-none focus:border-blue-500 disabled:opacity-50"
+            className="w-full rounded-sm border border-rule bg-umber px-3 py-2.5 text-[11px] uppercase tracking-label text-ivory outline-none transition-colors focus:border-copper disabled:opacity-50"
           >
             {statuses.map((item) => (
               <option key={item} value={item}>
@@ -305,55 +304,51 @@ export default function ContentTracker({
         <button
           onClick={toggleWatchlist}
           disabled={saving}
-          className="w-full rounded-lg border border-white/10 px-3 py-2.5 text-xs font-bold text-slate-300 transition hover:border-blue-500 hover:text-blue-400 disabled:opacity-50"
+          className="w-full rounded-sm border border-rule px-3 py-2.5 text-[11px] font-semibold uppercase tracking-label text-tan transition-colors duration-200 ease-soft hover:border-copper hover:text-copper disabled:opacity-50"
         >
-          {watchlist ? "✓ IN WATCHLIST" : "+ ADD TO WATCHLIST"}
+          {watchlist ? "✓ In watchlist" : "+ Add to watchlist"}
         </button>
 
-        {error && (
-          <p className="text-xs text-red-400">{error}</p>
-        )}
+        {error && <p className="text-xs text-[#E07A85]">{error}</p>}
       </div>
     );
   }
 
   return (
-    <section className="mt-8 rounded-xl border border-white/10 bg-[#0b101c] p-6">
-      <p className="text-xs font-bold tracking-[0.25em] text-blue-400">
-        YOUR PERSONAL TRACKER
+    <section className="mt-8 rounded-sm border border-rule bg-umber p-6">
+      <p className="font-mono text-[11px] uppercase tracking-label text-copper">
+        Your personal tracker
       </p>
 
-      <h3 className="mt-3 text-xl font-bold text-white">
-        My Progress
-      </h3>
+      <h3 className="mt-3 font-display text-3xl text-ivory">My Progress</h3>
 
       {contentType === "movie" ? (
         <button
           onClick={toggleWatched}
           disabled={saving}
-          className={`mt-5 rounded-lg px-6 py-3 text-sm font-bold transition disabled:opacity-50 ${
+          className={`mt-5 rounded-sm px-6 py-3 text-xs font-semibold uppercase tracking-label transition-colors duration-200 ease-soft disabled:opacity-50 ${
             watched
-              ? "border border-green-500/40 bg-green-500/10 text-green-400"
-              : "bg-blue-500 text-white hover:bg-blue-600"
+              ? "border border-oxblood bg-oxblood/25 text-ivory"
+              : "bg-copper text-charcoal hover:bg-copper-hover active:bg-copper-active"
           }`}
         >
           {saving
-            ? "SAVING..."
+            ? "Saving..."
             : watched
-              ? "✓ WATCHED"
-              : "MARK AS WATCHED"}
+              ? "✓ Watched"
+              : "Mark as watched"}
         </button>
       ) : (
         <div className="mt-5">
-          <label className="mb-2 block text-sm text-slate-400">
-            Show Status
+          <label className="mb-2 block font-mono text-[11px] uppercase tracking-label text-tan">
+            Show status
           </label>
 
           <select
             value={status}
             onChange={(e) => updateStatus(e.target.value)}
             disabled={saving}
-            className="w-full rounded-lg border border-white/10 bg-[#050914] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 disabled:opacity-50"
+            className="w-full rounded-sm border border-rule bg-charcoal px-4 py-3 text-sm uppercase tracking-label text-ivory outline-none transition-colors focus:border-copper disabled:opacity-50"
           >
             {statuses.map((item) => (
               <option key={item} value={item}>
@@ -363,9 +358,7 @@ export default function ContentTracker({
           </select>
 
           {saving && (
-            <p className="mt-2 text-xs text-slate-400">
-              Saving progress...
-            </p>
+            <p className="mt-2 text-xs text-tan">Saving progress...</p>
           )}
         </div>
       )}
@@ -373,14 +366,12 @@ export default function ContentTracker({
       <button
         onClick={toggleWatchlist}
         disabled={saving}
-        className="mt-4 block rounded-lg border border-white/10 px-6 py-3 text-sm font-bold text-slate-300 transition hover:border-blue-500 hover:text-blue-400 disabled:opacity-50"
+        className="mt-4 block rounded-sm border border-rule px-6 py-3 text-xs font-semibold uppercase tracking-label text-tan transition-colors duration-200 ease-soft hover:border-copper hover:text-copper disabled:opacity-50"
       >
-        {watchlist ? "✓ REMOVE FROM WATCHLIST" : "+ ADD TO WATCHLIST"}
+        {watchlist ? "✓ Remove from watchlist" : "+ Add to watchlist"}
       </button>
 
-      {error && (
-        <p className="mt-4 text-sm text-red-400">{error}</p>
-      )}
+      {error && <p className="mt-4 text-sm text-[#E07A85]">{error}</p>}
     </section>
   );
 }

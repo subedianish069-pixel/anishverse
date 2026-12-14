@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -74,223 +73,226 @@ export default function Home() {
     };
   }, [search, category]);
 
+  const openItem = (item: Content) => {
+    router.push(category === "movie" ? `/movies/${item.id}` : `/tv/${item.id}`);
+  };
+
+  const yearOf = (item: Content) =>
+    item.release_date ? item.release_date.substring(0, 4) : "N/A";
+
+  const ratingOf = (item: Content) => Number(item.rating || 0).toFixed(1);
+
+  const isSearching = search.trim().length > 0;
+  const featured =
+    !isSearching && !loading && !error && contents.length > 0
+      ? contents[0]
+      : null;
+  const shelf = featured ? contents.slice(1) : contents;
+
+  const gridClass =
+    "grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-4 xl:grid-cols-5";
+
   return (
-    <main className="min-h-screen bg-[#070910] text-white">
+    <main className="min-h-screen bg-transparent text-ivory">
+      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14">
+        {/* PAGE TITLE */}
 
-      {/* HEADER */}
+        <header>
+          <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+            Your entertainment universe
+          </p>
+          <h1 className="mt-3 font-display text-5xl leading-none md:text-6xl">
+            Discover
+          </h1>
+        </header>
 
-      <header className="sticky top-[76px] z-30 border-b border-white/[0.06] bg-[#080b12]/95 px-5 py-5 backdrop-blur-xl md:px-10">
-        <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-blue-400">
-              Your entertainment universe
-            </p>
-            <h2 className="mt-1 text-xl font-black tracking-tight">
-              Discover
-            </h2>
+        {/* FEATURED SCREEN */}
+
+        {featured && (
+          <section
+            aria-label="Featured title"
+            className="relative mt-10 overflow-hidden rounded-sm border border-rule bg-umber"
+          >
+            {featured.backdrop_path && (
+              <img
+                src={`https://image.tmdb.org/t/p/w1280${featured.backdrop_path}`}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover opacity-40"
+              />
+            )}
+            <div className="absolute inset-0 bg-oxblood/15" />
+            <div className="absolute inset-0 bg-gradient-to-r from-charcoal via-charcoal/75 to-transparent" />
+
+            <div className="relative flex items-end justify-between gap-8 p-6 md:p-12">
+              <div className="max-w-xl py-4 md:py-10">
+                <p className="font-mono text-[11px] uppercase tracking-label text-copper">
+                  Now showing
+                </p>
+                <h2 className="mt-4 font-display text-4xl leading-tight md:text-5xl">
+                  {featured.title}
+                </h2>
+                <p className="mt-4 font-mono text-xs uppercase tracking-label text-tan">
+                  {yearOf(featured)} · {ratingOf(featured)} / 10
+                </p>
+                {featured.overview && (
+                  <p className="mt-5 line-clamp-2 text-sm leading-7 text-ivory/80">
+                    {featured.overview}
+                  </p>
+                )}
+
+                <div className="mt-7 flex flex-wrap items-center gap-4">
+                  <button
+                    onClick={() => openItem(featured)}
+                    className="rounded-sm bg-copper px-5 py-3 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active"
+                  >
+                    View details
+                  </button>
+                  <ContentTracker
+                    contentType={category}
+                    contentId={featured.id}
+                    compact
+                  />
+                </div>
+              </div>
+
+              {featured.poster_path && (
+                <div
+                  onClick={() => openItem(featured)}
+                  className="tilt hidden w-44 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-rule shadow-lift lg:block"
+                >
+                  <img
+                    src={`https://image.tmdb.org/t/p/w500${featured.poster_path}`}
+                    alt={featured.title}
+                    className="aspect-[2/3] w-full object-cover"
+                  />
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* CATEGORY TABS */}
+
+        <section className="mt-14">
+          <div
+            role="group"
+            aria-label="Category"
+            className="flex flex-wrap gap-x-8 border-b border-rule"
+          >
+            {categories.map((item) => {
+              const active = category === item.value;
+              return (
+                <button
+                  key={item.value}
+                  onClick={() => setCategory(item.value)}
+                  aria-pressed={active}
+                  className={`relative pb-3 text-xs font-medium uppercase tracking-label transition-colors duration-200 ease-soft ${
+                    active ? "text-ivory" : "text-tan hover:text-ivory"
+                  }`}
+                >
+                  {item.label}
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-px h-0.5 bg-copper" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="hidden items-center gap-2 rounded-full border border-blue-400/20 bg-blue-500/[0.07] px-4 py-2 sm:flex">
-            <span className="h-2 w-2 rounded-full bg-blue-400" />
-            <span className="text-[10px] font-bold tracking-[0.2em] text-blue-300">
-              ANISHVERSE
-            </span>
-          </div>
-        </div>
-      </header>
+          {/* SEARCH */}
 
-      <div className="mx-auto max-w-[1500px] px-5 py-8 md:px-10 md:py-10">
-
-        {/* INTRODUCTION */}
-
-        <section className="relative overflow-hidden rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#101c34] via-[#0c1425] to-[#090d17] p-7 md:p-12">
-          <div className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full bg-blue-500/10 blur-[100px]" />
-
-          <div className="relative max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-400/[0.08] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-              Explore your universe
-            </span>
-
-            <h1 className="mt-6 text-4xl font-black leading-tight tracking-tight md:text-6xl">
-              Discover stories.
-              <span className="block text-blue-400">
-                Build your universe.
-              </span>
-            </h1>
-
-            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 md:text-base">
-              Find your next favourite movie, discover amazing series,
-              explore anime and K-Dramas, and keep track of everything
-              you watch.
-            </p>
-
-            <button
-              onClick={() =>
-                document.getElementById("content-search")?.focus()
-              }
-              className="mt-8 rounded-xl bg-blue-500 px-6 py-3.5 text-xs font-bold tracking-wide transition hover:bg-blue-400"
+          <div className="relative mt-8 max-w-xl">
+            <span
+              aria-hidden="true"
+              className="absolute left-0 top-1/2 -translate-y-1/2 text-lg text-tan"
             >
-              START EXPLORING <span className="ml-2">→</span>
-            </button>
-          </div>
-
-          <div className="pointer-events-none absolute -bottom-24 right-8 hidden h-72 w-72 rounded-full border border-blue-400/[0.08] md:block" />
-          <div className="pointer-events-none absolute -bottom-16 right-16 hidden h-52 w-52 rounded-full border border-blue-400/[0.12] md:block" />
-          <div className="pointer-events-none absolute -bottom-8 right-24 hidden h-32 w-32 rounded-full border border-blue-400/[0.18] md:block" />
-        </section>
-
-        {/* CATEGORY SELECTOR */}
-
-        <section className="mt-12">
-          <div className="mb-5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-blue-400">
-              Browse by category
-            </p>
-            <h3 className="mt-2 text-2xl font-bold">
-              Explore your interests
-            </h3>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {categories.map((item) => (
-              <button
-                key={item.value}
-                onClick={() => setCategory(item.value)}
-                className={`rounded-full border px-5 py-3 text-xs font-semibold transition ${
-                  category === item.value
-                    ? "border-blue-400 bg-blue-500 text-white shadow-lg shadow-blue-950/40"
-                    : "border-white/10 bg-white/[0.03] text-slate-400 hover:border-blue-400/40 hover:text-white"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* SEARCH */}
-
-        <section className="mt-12">
-          <div className="mb-5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-blue-400">
-              Find something to watch
-            </p>
-            <h3 className="mt-2 text-2xl font-bold">
-              Search {categoryName}
-            </h3>
-          </div>
-
-          <div className="relative max-w-2xl">
-            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-xl text-slate-500">
               ⌕
             </span>
-
             <input
               id="content-search"
+              aria-label={`Search ${categoryName}`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={`Search for ${categoryName.toLowerCase()}...`}
-              className="w-full rounded-2xl border border-white/10 bg-[#0d1220] py-4 pl-14 pr-5 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-400/50 focus:ring-2 focus:ring-blue-500/10"
+              placeholder={`Search ${categoryName.toLowerCase()}...`}
+              className="w-full border-0 border-b border-rule bg-transparent py-3 pl-8 pr-2 text-sm text-ivory outline-none transition-colors duration-200 placeholder:text-tan/60 focus:border-copper"
             />
           </div>
         </section>
 
         {/* RESULTS */}
 
-        <section className="mt-10">
-
+        <section className="mt-12">
           {loading && (
-            <div className="rounded-2xl border border-white/[0.06] bg-[#0c111c] py-20 text-center">
-              <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-blue-400/20 border-t-blue-400" />
-              <p className="mt-5 text-xs font-semibold tracking-widest text-blue-300">
-                LOADING YOUR UNIVERSE...
+            <>
+              <p role="status" className="sr-only">
+                Loading
               </p>
-            </div>
+              <div className={gridClass} aria-hidden="true">
+                {Array.from({ length: 10 }).map((_, i) => (
+                  <div key={i}>
+                    <div className="sp-skeleton aspect-[2/3] rounded-sm bg-leather" />
+                    <div className="sp-skeleton mt-3 h-3 w-3/4 rounded-sm bg-leather" />
+                    <div className="sp-skeleton mt-2 h-3 w-1/3 rounded-sm bg-leather" />
+                  </div>
+                ))}
+              </div>
+            </>
           )}
 
           {error && (
-            <div className="rounded-2xl border border-red-400/20 bg-red-500/[0.05] p-6 text-center text-sm text-red-400">
+            <p role="alert" className="py-16 text-center text-sm text-[#E07A85]">
               {error}
-            </div>
+            </p>
           )}
 
           {!loading && !error && contents.length > 0 && (
             <>
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xl font-bold">
-                    {search.trim()
-                      ? "Search Results"
-                      : `Popular ${categoryName}`}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {contents.length} titles to explore
-                  </p>
-                </div>
-
-                <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-slate-500">
-                  Powered by TMDB
-                </span>
+              <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3 border-b border-rule pb-4">
+                <h2 className="font-display text-3xl">
+                  {isSearching ? "Search results" : `Popular ${categoryName}`}
+                </h2>
+                <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+                  {contents.length} titles · TMDB
+                </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 lg:grid-cols-4 xl:grid-cols-5">
-
-                {contents.map((item) => (
+              <div className={gridClass}>
+                {shelf.map((item) => (
                   <article
                     key={`${category}-${item.id}`}
-                    onClick={() => {
-                      if (category === "movie") {
-                        router.push(`/movies/${item.id}`);
-                      } else {
-                        router.push(`/tv/${item.id}`);
-                      }
-                    }}
-                    className="group min-w-0 cursor-pointer"
+                    onClick={() => openItem(item)}
+                    className="reveal group min-w-0 cursor-pointer"
                   >
-
-                    {/* POSTER */}
-
-                    <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#111827] shadow-lg shadow-black/20 transition duration-300 group-hover:-translate-y-1 group-hover:border-blue-400/40 group-hover:shadow-xl group-hover:shadow-blue-950/30">
-
+                    <div
+                      role="link"
+                      tabIndex={0}
+                      aria-label={`Open ${item.title}`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") openItem(item);
+                      }}
+                      className="tilt relative aspect-[2/3] overflow-hidden rounded-sm border border-rule bg-leather shadow-poster hover:shadow-lift"
+                    >
                       {item.poster_path ? (
                         <img
                           src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
                           alt={item.title}
                           loading="lazy"
-                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center p-4 text-center text-xs text-slate-500">
-                          No Poster Available
+                        <div className="flex h-full items-center justify-center p-4 text-center text-xs text-tan">
+                          No poster available
                         </div>
                       )}
-
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-
-                      <div className="absolute left-3 top-3 rounded-md border border-white/10 bg-black/60 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-blue-300 backdrop-blur-md">
-                        {categoryName}
-                      </div>
-
-                      <div className="absolute right-3 top-3 rounded-md bg-black/75 px-2 py-1.5 text-[11px] font-bold text-yellow-400 backdrop-blur-md">
-                        ★ {Number(item.rating || 0).toFixed(1)}
-                      </div>
-
-                      <div className="absolute bottom-3 left-3 right-3">
-                        <p className="text-[10px] font-semibold uppercase tracking-widest text-white/70">
-                          {item.release_date
-                            ? item.release_date.substring(0, 4)
-                            : "Release date unavailable"}
-                        </p>
-                      </div>
                     </div>
 
-                    {/* CARD INFORMATION */}
-
-                    <div className="px-1 pt-3">
-                      <h4 className="truncate text-sm font-bold transition group-hover:text-blue-300">
+                    <div className="pt-3">
+                      <h3 className="truncate text-sm font-semibold text-ivory transition-colors duration-200 group-hover:text-copper">
                         {item.title}
-                      </h4>
+                      </h3>
+                      <p className="mt-1 font-mono text-[11px] uppercase tracking-label text-tan">
+                        {yearOf(item)} · {ratingOf(item)}
+                      </p>
 
                       <div
                         className="mt-3"
@@ -302,53 +304,35 @@ export default function Home() {
                           compact
                         />
                       </div>
-
-                      <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3">
-                        <span className="text-[9px] font-bold uppercase tracking-widest text-slate-500">
-                          View Details
-                        </span>
-                        <span className="text-xs text-blue-400 transition group-hover:translate-x-1">
-                          →
-                        </span>
-                      </div>
                     </div>
                   </article>
                 ))}
-
               </div>
             </>
           )}
 
           {!loading && !error && contents.length === 0 && (
-            <div className="rounded-2xl border border-white/[0.06] bg-[#0c111c] px-6 py-16 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-blue-400/20 bg-blue-500/[0.08] text-2xl text-blue-400">
-                ⌕
-              </div>
-
-              <h4 className="mt-5 text-lg font-bold">
+            <div className="py-20 text-center">
+              <h2 className="font-display text-3xl">
                 Your next favourite is waiting.
-              </h4>
-
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
+              </h2>
+              <p className="mt-3 text-sm text-tan">
                 No titles found. Try another search or category.
               </p>
             </div>
           )}
-
         </section>
 
         {/* FOOTER */}
 
-        <footer className="mt-24 border-t border-white/[0.06] py-8 text-center">
-          <p className="text-xs font-black tracking-[0.35em] text-blue-400">
-            ANISHVERSE
+        <footer className="mt-24 border-t border-rule pt-8 text-center">
+          <p className="font-display text-2xl uppercase tracking-[0.08em]">
+            Anishverse
           </p>
-
-          <p className="mt-2 text-[10px] tracking-widest text-slate-600">
-            YOUR PERSONAL ENTERTAINMENT UNIVERSE
+          <p className="mt-2 font-mono text-[10px] uppercase tracking-label text-tan">
+            Your personal entertainment universe
           </p>
         </footer>
-
       </div>
     </main>
   );

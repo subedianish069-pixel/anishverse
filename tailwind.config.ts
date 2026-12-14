@@ -11,6 +11,7 @@ export default {
   theme: {
     extend: {
       colors: {
+        // shadcn colors (used by Login, Signup and ui components)
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {
@@ -51,6 +52,38 @@ export default {
           "4": "hsl(var(--chart-4))",
           "5": "hsl(var(--chart-5))",
         },
+
+        // Projection Room colors
+        charcoal: "hsl(var(--pr-charcoal) / <alpha-value>)",
+        umber: "hsl(var(--pr-umber) / <alpha-value>)",
+        leather: {
+          DEFAULT: "hsl(var(--pr-leather) / <alpha-value>)",
+          hi: "hsl(var(--pr-leather-hi) / <alpha-value>)",
+        },
+        copper: {
+          DEFAULT: "hsl(var(--pr-copper) / <alpha-value>)",
+          hover: "hsl(var(--pr-copper-hover) / <alpha-value>)",
+          active: "hsl(var(--pr-copper-active) / <alpha-value>)",
+        },
+        oxblood: "hsl(var(--pr-oxblood) / <alpha-value>)",
+        ivory: "hsl(var(--pr-ivory) / <alpha-value>)",
+        tan: "hsl(var(--pr-tan) / <alpha-value>)",
+        rule: "hsl(var(--pr-rule) / <alpha-value>)",
+      },
+      fontFamily: {
+        display: ["var(--font-display)", "Georgia", "serif"],
+        sans: ["var(--font-ui)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+      },
+      letterSpacing: {
+        label: "0.14em",
+      },
+      boxShadow: {
+        poster: "0 18px 30px -18px rgba(0, 0, 0, 0.75)",
+        lift: "0 28px 40px -22px rgba(0, 0, 0, 0.85)",
+      },
+      transitionTimingFunction: {
+        soft: "cubic-bezier(0.2, 0.7, 0.2, 1)",
       },
       borderRadius: {
         lg: "var(--radius)",

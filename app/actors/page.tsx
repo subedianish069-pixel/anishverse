@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -8,6 +7,7 @@ import ContentTracker from "@/components/ContentTracker";
 type Actor = {
   id: number;
   name: string;
+  profile_path?: string | null;
 };
 
 type Credit = {
@@ -26,6 +26,21 @@ type Credit = {
 
 type FilterType = "all" | "movie" | "tv";
 
+// ---------- Memory (fast loading) ----------
+// Actor lists (by search word) and filmographies (by actor) are remembered
+// while you use the site, so going back shows them instantly.
+const actorListMemory = new Map<string, Actor[]>();
+const filmographyMemory = new Map<number, Credit[]>();
+
+function initialsOf(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
+}
+
 export default function ActorsPage() {
   const [actors, setActors] = useState<Actor[]>([]);
   const [search, setSearch] = useState("");
@@ -37,46 +52,78 @@ export default function ActorsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const timer = setTimeout(async () => {
-      if (selectedActor) return;
+    if (selectedActor) return;
 
-      setLoading(true);
+    const key = search.trim().toLowerCase();
+    const cached = actorListMemory.get(key);
+
+    // Remembered list: show it straight away
+    if (cached) {
+      setActors(cached);
       setError("");
+      setLoading(false);
+      return;
+    }
 
-      try {
-        const endpoint = search.trim()
-          ? `/api/actors?query=${encodeURIComponent(search)}`
-          : "/api/actors";
+    let cancelled = false;
 
-        const response = await fetch(endpoint);
+    const timer = setTimeout(
+      async () => {
+        setLoading(true);
+        setError("");
 
-        if (!response.ok) {
-          throw new Error("Unable to load actors.");
+        try {
+          const endpoint = key
+            ? `/api/actors?query=${encodeURIComponent(search.trim())}`
+            : "/api/actors";
+
+          const response = await fetch(endpoint);
+
+          if (!response.ok) {
+            throw new Error("Unable to load actors.");
+          }
+
+          const data = await response.json();
+          const results: Actor[] = data.results || [];
+
+          actorListMemory.set(key, results);
+
+          if (!cancelled) setActors(results);
+        } catch {
+          if (!cancelled) {
+            setError("Something went wrong while loading actors.");
+          }
+        } finally {
+          if (!cancelled) setLoading(false);
         }
+      },
+      key ? 400 : 0
+    );
 
-        const data = await response.json();
-        setActors(data.results || []);
-      } catch {
-        setError("Something went wrong while loading actors.");
-      } finally {
-        setLoading(false);
-      }
-    }, 400);
-
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [search, selectedActor]);
 
   async function openActor(actor: Actor) {
     setSelectedActor(actor);
-    setCredits([]);
     setFilter("all");
-    setCreditsLoading(true);
     setError("");
 
+    // Remembered filmography: show it straight away
+    const cached = filmographyMemory.get(actor.id);
+    if (cached) {
+      setCredits(cached);
+      setCreditsLoading(false);
+      return;
+    }
+
+    setCredits([]);
+    setCreditsLoading(true);
+
     try {
-      const response = await fetch(
-        `/api/actors?personId=${actor.id}`
-      );
+      const response = await fetch(`/api/actors?personId=${actor.id}`);
 
       if (!response.ok) {
         throw new Error("Unable to load filmography.");
@@ -89,26 +136,30 @@ export default function ActorsPage() {
           (data.cast || [])
             .filter(
               (item: Credit) =>
-                item.media_type === "movie" ||
-                item.media_type === "tv"
+                item.media_type === "movie" || item.media_type === "tv"
             )
-            .map((item: Credit) => [
-              `${item.media_type}-${item.id}`,
-              item,
-            ])
+            .map((item: Credit) => [`${item.media_type}-${item.id}`, item])
         ).values()
       ) as Credit[];
 
       const sortedCredits = uniqueCredits.sort(
-        (a, b) => b.vote_average - a.vote_average
+        (a, b) => (b.vote_average || 0) - (a.vote_average || 0)
       );
 
+      filmographyMemory.set(actor.id, sortedCredits);
       setCredits(sortedCredits);
     } catch {
       setError("Unable to load this actor's movies and shows.");
     } finally {
       setCreditsLoading(false);
     }
+  }
+
+  function backToActors() {
+    setSelectedActor(null);
+    setCredits([]);
+    setSearch("");
+    setError("");
   }
 
   function getContentType(item: Credit) {
@@ -133,201 +184,304 @@ export default function ActorsPage() {
     return item.media_type === filter;
   });
 
+  const creditCounts: Record<FilterType, number> = {
+    all: credits.length,
+    movie: credits.filter((item) => item.media_type === "movie").length,
+    tv: credits.filter((item) => item.media_type === "tv").length,
+  };
+
+  const creditFilters: { label: string; value: FilterType }[] = [
+    { label: "All", value: "all" },
+    { label: "Movies", value: "movie" },
+    { label: "TV Shows", value: "tv" },
+  ];
+
+  const actorGrid =
+    "grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-5";
+  const creditGrid =
+    "grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-5 xl:grid-cols-6";
+
   return (
-    <main className="min-h-screen bg-[#050914] text-white">
-      <header className="border-b border-white/10 bg-[#080e1b] px-6 py-8 md:px-12">
-        <Link
-          href="/"
-          className="text-sm font-semibold text-blue-400 transition hover:text-blue-300"
-        >
-          ← BACK TO ANISHVERSE
-        </Link>
+    <main className="min-h-screen bg-transparent text-ivory">
+      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14">
+        {/* HEADER */}
 
-        <div className="mx-auto mt-12 max-w-7xl">
-          {selectedActor && (
-            <button
-              onClick={() => {
-                setSelectedActor(null);
-                setCredits([]);
-                setSearch("");
-                setError("");
-              }}
-              className="mb-8 text-sm font-semibold text-blue-400 hover:text-blue-300"
-            >
-              ← BACK TO ACTORS
-            </button>
-          )}
-
-          <p className="text-xs font-bold tracking-[0.35em] text-blue-400">
-            {selectedActor
-              ? "EXPLORE FILMOGRAPHY"
-              : "THE PEOPLE BEHIND THE STORIES"}
-          </p>
-
-          <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">
-            {selectedActor ? selectedActor.name.toUpperCase() : "ACTORS"}
-          </h1>
-
-          <p className="mt-4 max-w-xl text-sm leading-6 text-slate-400">
-            {selectedActor
-              ? "Explore movies and television shows featuring this actor."
-              : "Discover actors and explore the movies and shows they've appeared in."}
-          </p>
-        </div>
-      </header>
-
-      <section className="mx-auto max-w-7xl px-6 py-10 md:px-12">
         {!selectedActor ? (
-          <>
-            <div className="mb-10">
+          <header>
+            <Link
+              href="/"
+              className="font-mono text-[11px] uppercase tracking-label text-tan transition-colors duration-200 hover:text-copper"
+            >
+              ← Discover
+            </Link>
+
+            <p className="mt-8 font-mono text-[11px] uppercase tracking-label text-tan">
+              The people behind the stories
+            </p>
+            <h1 className="mt-3 font-display text-5xl leading-none md:text-6xl">
+              Actors
+            </h1>
+
+            <div className="relative mt-10 max-w-xl">
+              <span
+                aria-hidden="true"
+                className="absolute left-0 top-1/2 -translate-y-1/2 text-lg text-tan"
+              >
+                ⌕
+              </span>
               <input
                 type="text"
+                aria-label="Search actor names"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search actor names..."
-                className="w-full rounded-xl border border-white/10 bg-[#0b101c] px-5 py-4 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500"
+                className="w-full border-0 border-b border-rule bg-transparent py-3 pl-8 pr-2 text-sm text-ivory outline-none transition-colors duration-200 placeholder:text-tan/60 focus:border-copper"
               />
             </div>
-
-            {loading ? (
-              <p className="py-20 text-center text-slate-400">
-                Loading actors...
-              </p>
-            ) : error ? (
-              <p className="py-20 text-center text-red-400">
-                {error}
-              </p>
-            ) : actors.length === 0 ? (
-              <p className="py-20 text-center text-slate-400">
-                No actors found.
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {actors.map((actor) => (
-                  <button
-                    key={actor.id}
-                    onClick={() => openActor(actor)}
-                    className="rounded-xl border border-white/10 bg-[#0b101c] p-6 text-left transition hover:-translate-y-1 hover:border-blue-500/50 hover:bg-[#101a2b]"
-                  >
-                    <span className="block text-base font-bold text-white">
-                      {actor.name}
-                    </span>
-
-                    <span className="mt-3 block text-[10px] font-bold tracking-widest text-blue-400">
-                      VIEW FILMOGRAPHY →
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
+          </header>
         ) : (
-          <>
-            <div className="mb-8 flex flex-wrap gap-3">
-              {[
-                { label: "ALL", value: "all" },
-                { label: "MOVIES", value: "movie" },
-                { label: "TV SHOWS", value: "tv" },
-              ].map((item) => (
-                <button
-                  key={item.value}
-                  onClick={() => setFilter(item.value as FilterType)}
-                  className={`rounded-lg px-5 py-3 text-xs font-bold tracking-wider transition ${
-                    filter === item.value
-                      ? "bg-blue-500 text-white"
-                      : "border border-white/10 bg-[#0b101c] text-slate-400 hover:border-blue-500 hover:text-white"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+          <header>
+            <button
+              onClick={backToActors}
+              className="font-mono text-[11px] uppercase tracking-label text-tan transition-colors duration-200 hover:text-copper"
+            >
+              ← All actors
+            </button>
+
+            <div className="mt-8 flex items-end gap-6 md:gap-8">
+              <div className="w-28 shrink-0 overflow-hidden rounded-sm border border-rule bg-leather shadow-poster md:w-40">
+                {selectedActor.profile_path ? (
+                  <img
+                    src={`https://image.tmdb.org/t/p/w500${selectedActor.profile_path}`}
+                    alt={selectedActor.name}
+                    className="aspect-[2/3] w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex aspect-[2/3] w-full items-center justify-center bg-umber font-display text-4xl text-tan">
+                    {initialsOf(selectedActor.name)}
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 pb-1">
+                <p className="font-mono text-[11px] uppercase tracking-label text-tan">
+                  Filmography
+                </p>
+                <h1 className="mt-3 font-display text-4xl leading-none md:text-6xl">
+                  {selectedActor.name}
+                </h1>
+                {!creditsLoading && credits.length > 0 && (
+                  <p className="mt-4 font-mono text-xs uppercase tracking-label text-tan">
+                    {credits.length} {credits.length === 1 ? "credit" : "credits"}
+                  </p>
+                )}
+              </div>
             </div>
+          </header>
+        )}
 
-            {creditsLoading ? (
-              <p className="py-20 text-center text-slate-400">
-                Loading filmography...
-              </p>
-            ) : error ? (
-              <p className="py-20 text-center text-red-400">
-                {error}
-              </p>
-            ) : filteredCredits.length === 0 ? (
-              <p className="py-20 text-center text-slate-400">
-                No titles found.
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {filteredCredits.map((item) => {
-                  const isMovie = item.media_type === "movie";
-                  const contentType = getContentType(item);
+        {/* CONTENT */}
 
-                  return (
-                    <div
-                      key={`${item.media_type}-${item.id}`}
-                      className="group overflow-hidden rounded-xl border border-white/10 bg-[#0b101c] transition hover:-translate-y-1 hover:border-blue-500/50"
-                    >
-                      <Link
-                        href={
-                          isMovie
-                            ? `/movies/${item.id}`
-                            : `/tv/${item.id}`
-                        }
-                        className="block"
-                      >
-                        <div className="relative aspect-[2/3] overflow-hidden bg-[#111827]">
-                          {item.poster_path ? (
-                            <img
-                              src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
-                              alt={item.title || item.name || "Poster"}
-                              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-xs text-slate-500">
-                              NO POSTER
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="p-3">
-                          <h3 className="line-clamp-1 text-sm font-bold">
-                            {item.title || item.name}
-                          </h3>
-
-                          <p className="mt-1 text-xs text-slate-500">
-                            {(item.release_date || item.first_air_date || "").slice(0, 4) || "Unknown year"}
-                          </p>
-
-                          <p className="mt-2 line-clamp-1 text-xs text-blue-400">
-                            {item.character || "Cast"}
-                          </p>
-
-                          <div className="mt-3 flex justify-between text-[10px] font-bold uppercase">
-                            <span className="text-slate-400">
-                              {item.media_type}
-                            </span>
-
-                            <span className="text-yellow-400">
-                              ★ {item.vote_average.toFixed(1)}
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
-
-                      <div className="border-t border-white/10 p-3">
-                        <ContentTracker
-                          contentType={contentType}
-                          contentId={item.id}
-                          compact
-                        />
+        <section className="mt-12">
+          {!selectedActor ? (
+            <>
+              {loading ? (
+                <>
+                  <p role="status" className="sr-only">
+                    Loading actors
+                  </p>
+                  <div className={actorGrid} aria-hidden="true">
+                    {Array.from({ length: 10 }).map((_, i) => (
+                      <div key={i}>
+                        <div className="sp-skeleton aspect-[2/3] rounded-sm bg-leather" />
+                        <div className="sp-skeleton mt-3 h-3 w-2/3 rounded-sm bg-leather" />
                       </div>
-                    </div>
+                    ))}
+                  </div>
+                </>
+              ) : error ? (
+                <p
+                  role="alert"
+                  className="py-16 text-center text-sm text-[#E07A85]"
+                >
+                  {error}
+                </p>
+              ) : actors.length === 0 ? (
+                <p className="py-16 text-center text-sm text-tan">
+                  No actors found.
+                </p>
+              ) : (
+                <div className={actorGrid}>
+                  {actors.map((actor) => (
+                    <button
+                      key={actor.id}
+                      onClick={() => openActor(actor)}
+                      className="reveal group block min-w-0 text-left"
+                    >
+                      <div className="tilt relative aspect-[2/3] overflow-hidden rounded-sm border border-rule bg-leather shadow-poster hover:shadow-lift">
+                        {actor.profile_path ? (
+                          <img
+                            src={`https://image.tmdb.org/t/p/w500${actor.profile_path}`}
+                            alt={actor.name}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center bg-umber font-display text-5xl text-tan">
+                            {initialsOf(actor.name)}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-3">
+                        <h2 className="truncate font-display text-xl leading-tight text-ivory transition-colors duration-200 group-hover:text-copper">
+                          {actor.name}
+                        </h2>
+                        <p className="mt-1 font-mono text-[10px] uppercase tracking-label text-copper">
+                          Filmography →
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {/* TABS WITH COUNTS */}
+
+              <div
+                role="group"
+                aria-label="Filmography category"
+                className="flex flex-wrap gap-x-1 gap-y-2 border-b border-rule"
+              >
+                {creditFilters.map((item) => {
+                  const active = filter === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      onClick={() => setFilter(item.value)}
+                      aria-pressed={active}
+                      className={`relative px-4 pb-3 pt-4 text-xs font-medium uppercase tracking-label transition-colors duration-200 ease-soft ${
+                        active
+                          ? "bg-umber text-ivory"
+                          : "text-tan hover:text-ivory"
+                      }`}
+                    >
+                      {active && (
+                        <span className="absolute inset-x-0 top-0 h-0.5 bg-copper" />
+                      )}
+                      {item.label}
+                      <span
+                        className={`ml-2 font-mono text-[11px] ${
+                          active ? "text-copper" : "text-tan/70"
+                        }`}
+                      >
+                        {creditCounts[item.value]}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
-            )}
-          </>
-        )}
-      </section>
+
+              <div className="mt-10">
+                {creditsLoading ? (
+                  <>
+                    <p role="status" className="sr-only">
+                      Loading filmography
+                    </p>
+                    <div className={creditGrid} aria-hidden="true">
+                      {Array.from({ length: 12 }).map((_, i) => (
+                        <div key={i}>
+                          <div className="sp-skeleton aspect-[2/3] rounded-sm bg-leather" />
+                          <div className="sp-skeleton mt-3 h-3 w-3/4 rounded-sm bg-leather" />
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : error ? (
+                  <p
+                    role="alert"
+                    className="py-16 text-center text-sm text-[#E07A85]"
+                  >
+                    {error}
+                  </p>
+                ) : filteredCredits.length === 0 ? (
+                  <p className="py-16 text-center text-sm text-tan">
+                    No titles found.
+                  </p>
+                ) : (
+                  <div className={creditGrid}>
+                    {filteredCredits.map((item) => {
+                      const isMovie = item.media_type === "movie";
+                      const contentType = getContentType(item);
+
+                      return (
+                        <div
+                          key={`${item.media_type}-${item.id}`}
+                          className="reveal group min-w-0"
+                        >
+                          <Link
+                            href={
+                              isMovie ? `/movies/${item.id}` : `/tv/${item.id}`
+                            }
+                            className="block"
+                          >
+                            <div className="tilt relative aspect-[2/3] overflow-hidden rounded-sm border border-rule bg-leather shadow-poster hover:shadow-lift">
+                              {item.poster_path ? (
+                                <img
+                                  src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
+                                  alt={item.title || item.name || "Poster"}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full items-center justify-center p-3 text-center text-xs text-tan">
+                                  No poster
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="pt-3">
+                              <h3 className="truncate text-sm font-semibold text-ivory transition-colors duration-200 group-hover:text-copper">
+                                {item.title || item.name}
+                              </h3>
+
+                              <p className="mt-1 font-mono text-[11px] uppercase tracking-label text-tan">
+                                {(
+                                  item.release_date ||
+                                  item.first_air_date ||
+                                  ""
+                                ).slice(0, 4) || "N/A"}{" "}
+                                · {Number(item.vote_average || 0).toFixed(1)} ·{" "}
+                                {isMovie ? "Movie" : "TV"}
+                              </p>
+
+                              {item.character && (
+                                <p className="mt-2 truncate font-display text-base italic text-copper">
+                                  as {item.character}
+                                </p>
+                              )}
+                            </div>
+                          </Link>
+
+                          <div className="mt-1">
+                            <ContentTracker
+                              contentType={contentType}
+                              contentId={item.id}
+                              compact
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
