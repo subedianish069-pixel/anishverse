@@ -1,10 +1,15 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
+
+const inputClass =
+  "w-full border-0 border-b border-rule bg-transparent py-3 text-sm text-ivory outline-none transition-colors duration-200 placeholder:text-tan/60 focus:border-copper";
+
+const labelClass =
+  "block font-mono text-[11px] uppercase tracking-label text-tan";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -77,112 +82,127 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#05070d] px-5 py-12 text-white">
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-950/40 via-[#05070d] to-black" />
+    <main className="flex min-h-[calc(100vh-4rem)] items-center bg-transparent text-ivory">
+      <div className="mx-auto grid w-full max-w-[1100px] items-center gap-12 px-5 py-12 md:grid-cols-2 md:gap-20 md:px-10">
+        {/* THE ENTRANCE */}
 
-      <div className="absolute left-1/2 top-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-500/10 blur-[130px]" />
+        <div className="text-center md:text-left">
+          <Image
+            src="/anishverse-av-monogram.png"
+            alt="ANISHVERSE AV Logo"
+            width={56}
+            height={56}
+            className="mx-auto h-14 w-14 object-contain mix-blend-screen md:mx-0"
+            priority
+          />
 
-      <div className="relative z-10 w-full max-w-md">
-        <div className="mb-10 text-center">
-          <div className="mb-4 flex items-center justify-center gap-3">
-            <Image
-              src="/anishverse-av-monogram.png"
-              alt="ANISHVERSE AV Logo"
-              width={64}
-              height={64}
-              className="object-contain"
-              priority
-            />
+          <h1 className="mt-6 font-display text-6xl uppercase leading-none tracking-[0.06em] md:text-7xl">
+            Anishverse
+          </h1>
 
-            <h1 className="text-3xl font-black tracking-[0.15em] text-white sm:text-4xl">
-              ANISHVERSE
-            </h1>
-          </div>
+          <div className="mx-auto mt-6 h-0.5 w-16 bg-copper md:mx-0" />
 
-          <p className="mt-4 text-xs tracking-[0.3em] text-slate-500">
-            YOUR PERSONAL ENTERTAINMENT UNIVERSE
+          <p className="mt-6 font-mono text-[11px] uppercase tracking-label text-tan">
+            Your personal entertainment universe
+          </p>
+
+          <p className="mx-auto mt-4 max-w-sm text-sm leading-6 text-tan md:mx-0">
+            {isSignup
+              ? "Create an account to start your own archive of movies, shows, anime and K-Dramas."
+              : "Sign in to pick up your tickets and open your archive."}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0b101c]/90 p-7 shadow-2xl shadow-blue-950/30 backdrop-blur-xl md:p-9">
-          <p className="text-xs font-bold tracking-[0.3em] text-blue-400">
-            {isSignup ? "JOIN THE UNIVERSE" : "WELCOME BACK"}
+        {/* THE FORM */}
+
+        <div className="rounded-sm border border-rule bg-umber p-7 md:p-9">
+          <p className="font-mono text-[11px] uppercase tracking-label text-copper">
+            {isSignup ? "Join the universe" : "Welcome back"}
           </p>
 
-          <h2 className="mt-4 text-3xl font-black">
-            {isSignup ? "Create Account" : "Sign In"}
+          <h2 className="mt-3 font-display text-4xl leading-none">
+            {isSignup ? "Create account" : "Sign in"}
           </h2>
 
-          <p className="mt-3 text-sm leading-6 text-slate-400">
-            {isSignup
-              ? "Choose your username and create your ANISHVERSE account."
-              : "Sign in to access your personal entertainment universe."}
-          </p>
-
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={handleSubmit} className="mt-8 space-y-6">
             {isSignup && (
               <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-300">
+                <label htmlFor="username" className={labelClass}>
                   Username
                 </label>
 
                 <input
+                  id="username"
+                  name="username"
                   type="text"
                   required
                   minLength={3}
                   maxLength={20}
                   pattern="[a-zA-Z0-9_]+"
+                  autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Choose your username"
-                  className="w-full rounded-lg border border-white/10 bg-[#050914] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-500"
+                  className={inputClass}
                 />
 
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-tan">
                   3–20 characters. Letters, numbers and underscores only.
                 </p>
               </div>
             )}
 
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">
-                Email Address
+              <label htmlFor="email" className={labelClass}>
+                Email address
               </label>
 
               <input
+                id="email"
+                name="email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="w-full rounded-lg border border-white/10 bg-[#050914] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-500"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">
+              <label htmlFor="password" className={labelClass}>
                 Password
               </label>
 
               <input
+                id="password"
+                name="password"
                 type="password"
                 required
                 minLength={6}
+                autoComplete={isSignup ? "new-password" : "current-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full rounded-lg border border-white/10 bg-[#050914] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-500"
+                className={inputClass}
               />
             </div>
 
             {error && (
-              <p className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+              <p
+                role="alert"
+                className="rounded-sm border border-oxblood bg-oxblood/20 p-3 text-sm text-[#F0A0A8]"
+              >
                 {error}
               </p>
             )}
 
             {message && (
-              <p className="rounded-lg border border-green-500/20 bg-green-500/10 p-3 text-sm text-green-400">
+              <p
+                role="status"
+                className="rounded-sm border border-copper/50 bg-copper/10 p-3 text-sm text-copper"
+              >
                 {message}
               </p>
             )}
@@ -190,43 +210,43 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-blue-500 py-4 text-sm font-bold tracking-wider text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-sm bg-copper py-4 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading
-                ? "PLEASE WAIT..."
+                ? "Please wait..."
                 : isSignup
-                  ? "CREATE ACCOUNT"
-                  : "SIGN IN"}
+                  ? "Create account"
+                  : "Sign in"}
             </button>
           </form>
 
-          <div className="mt-8 border-t border-white/10 pt-6 text-center">
-            <p className="text-sm text-slate-400">
-              {isSignup
-                ? "Already have an account?"
-                : "New to ANISHVERSE?"}
+          <div className="mt-8 border-t border-rule pt-6 text-center">
+            <p className="text-sm text-tan">
+              {isSignup ? "Already have an account?" : "New to Anishverse?"}
             </p>
 
             <button
+              type="button"
               onClick={() => {
                 setIsSignup(!isSignup);
                 setError("");
                 setMessage("");
                 setUsername("");
               }}
-              className="mt-3 text-sm font-bold text-blue-400 transition hover:text-white"
+              className="mt-3 font-mono text-[11px] uppercase tracking-label text-copper transition-colors duration-200 hover:text-copper-hover"
             >
-              {isSignup ? "Sign In Instead" : "Create an Account"}
+              {isSignup ? "Sign in instead" : "Create an account"}
             </button>
           </div>
-        </div>
 
-        <button
-          onClick={() => router.push("/")}
-          className="mt-8 block w-full text-center text-sm text-slate-500 transition hover:text-blue-400"
-        >
-          ← Back to ANISHVERSE
-        </button>
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="mt-6 block w-full text-center font-mono text-[11px] uppercase tracking-label text-tan transition-colors duration-200 hover:text-copper"
+          >
+            ← Back to Discover
+          </button>
+        </div>
       </div>
     </main>
   );

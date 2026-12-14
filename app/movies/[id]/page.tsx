@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -28,10 +27,23 @@ type Movie = {
   spoken_languages: { english_name: string }[];
 };
 
+// ---------- Memory (fast loading) ----------
+// Movies you have opened are remembered while you use the site.
+const movieMemory = new Map<string, Movie>();
+
 function LoadingScreen() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#05070d] text-blue-400">
-      ANISHVERSE IS PREPARING YOUR EXPERIENCE...
+    <main className="min-h-screen bg-transparent text-ivory">
+      <p role="status" className="sr-only">
+        Loading movie
+      </p>
+      <div aria-hidden="true" className="mx-auto max-w-[1400px] px-5 py-14 md:px-10">
+        <div className="sp-skeleton h-3 w-28 rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-20 h-3 w-40 rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-6 h-16 w-3/4 max-w-xl rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-6 h-3 w-64 rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-10 h-24 w-full max-w-2xl rounded-sm bg-leather" />
+      </div>
     </main>
   );
 }
@@ -45,8 +57,27 @@ function MovieDetailsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  function goBack() {
+    // Go back to the page you came from. If there is none, go to Discover.
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
+
   useEffect(() => {
     if (!id) return;
+
+    const cached = movieMemory.get(id);
+    if (cached) {
+      setMovie(cached);
+      setError("");
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
 
     async function fetchMovie() {
       try {
@@ -60,128 +91,107 @@ function MovieDetailsContent() {
         }
 
         const data = await response.json();
-        setMovie(data);
+        movieMemory.set(id, data);
+
+        if (!cancelled) setMovie(data);
       } catch {
-        setError("Unable to load movie details.");
+        if (!cancelled) setError("Unable to load movie details.");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchMovie();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   if (loading) return <LoadingScreen />;
 
   if (error || !movie) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#05070d] text-white">
-        <h1 className="text-3xl font-black text-blue-400">ANISHVERSE</h1>
-        <p className="text-red-400">{error || "Movie not found."}</p>
+      <main className="flex min-h-[70vh] flex-col items-center justify-center gap-5 bg-transparent px-5 text-center text-ivory">
+        <h1 className="font-display text-4xl">Anishverse</h1>
+        <p role="alert" className="text-sm text-[#E07A85]">
+          {error || "Movie not found."}
+        </p>
         <button
           onClick={() => router.push("/")}
-          className="rounded-xl bg-blue-500 px-6 py-3 font-bold transition hover:bg-blue-600"
+          className="rounded-sm bg-copper px-6 py-3 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active"
         >
-          Back to ANISHVERSE
+          Back to Discover
         </button>
       </main>
     );
   }
 
+  const year = movie.release_date?.substring(0, 4) || "Unknown";
+  const rating = Number(movie.vote_average || 0).toFixed(1);
+  const genreLine = (movie.genres || []).map((g) => g.name).join(" / ");
+
   return (
-    <main className="min-h-screen overflow-hidden bg-[#05070d] text-white">
+    <main className="min-h-screen overflow-hidden bg-transparent text-ivory">
+      {/* HERO */}
 
-      {/* CINEMATIC HERO */}
-
-      <section className="relative min-h-[780px]">
-
+      <section className="relative min-h-[640px] border-b border-rule">
         {movie.backdrop_path && (
-          <div
-            className="absolute inset-0 bg-cover bg-center"
-            style={{
-              backgroundImage: `url(https://image.tmdb.org/t/p/original${movie.backdrop_path})`,
-            }}
+          <img
+            src={`https://image.tmdb.org/t/p/w1280${movie.backdrop_path}`}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover opacity-40"
           />
         )}
+        <div className="absolute inset-0 bg-oxblood/15" />
+        <div className="absolute inset-0 bg-gradient-to-r from-charcoal via-charcoal/80 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-charcoal via-transparent to-transparent" />
 
-        <div className="absolute inset-0 bg-gradient-to-r from-[#05070d] via-[#05070d]/85 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#05070d] via-transparent to-[#05070d]/40" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#05070d]" />
-
-        <div className="relative z-10 mx-auto flex min-h-[780px] max-w-[1500px] flex-col justify-center px-6 pb-24 pt-8 md:px-16">
-
+        <div className="relative z-10 mx-auto flex min-h-[640px] max-w-[1400px] flex-col justify-between px-5 pb-16 pt-8 md:px-10">
           <button
-            onClick={() => router.push("/")}
-            className="mb-20 w-fit text-sm font-semibold tracking-wider text-blue-400 transition hover:text-white"
+            onClick={goBack}
+            className="w-fit font-mono text-[11px] uppercase tracking-label text-tan transition-colors duration-200 hover:text-copper"
           >
-            ← BACK TO ANISHVERSE
+            ← Back
           </button>
 
-          <div className="max-w-3xl">
+          <div className="mt-16 max-w-3xl">
+            <p className="font-mono text-[11px] uppercase tracking-label text-copper">
+              Now showing · Feature film
+            </p>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-md border border-blue-400/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold tracking-[0.2em] text-blue-300">
-                ANISHVERSE ORIGINAL DATABASE
-              </span>
-
-              <span className="text-xs font-bold tracking-[0.2em] text-slate-400">
-                FEATURE FILM
-              </span>
-            </div>
-
-            <h1 className="mt-8 text-5xl font-black leading-tight tracking-tight md:text-7xl lg:text-8xl">
+            <h1 className="mt-5 font-display text-5xl leading-[1.02] md:text-7xl">
               {movie.title}
             </h1>
 
             {movie.tagline && (
-              <p className="mt-5 text-lg italic text-slate-300 md:text-xl">
+              <p className="mt-4 font-display text-xl italic text-copper md:text-2xl">
                 {movie.tagline}
               </p>
             )}
 
-            <div className="mt-7 flex flex-wrap items-center gap-5 text-sm text-slate-300">
+            <p className="mt-6 font-mono text-xs uppercase tracking-label text-tan">
+              {year} · {rating} / 10 ·{" "}
+              {movie.runtime > 0 ? `${movie.runtime} min` : "Runtime unknown"} ·{" "}
+              {Number(movie.vote_count || 0).toLocaleString()} votes
+            </p>
 
-              <span>
-                {movie.release_date?.substring(0, 4) || "Unknown"}
-              </span>
+            {genreLine && (
+              <p className="mt-3 font-mono text-xs uppercase tracking-label text-ivory/80">
+                {genreLine}
+              </p>
+            )}
 
-              <span className="font-bold text-yellow-400">
-                ★ {Number(movie.vote_average || 0).toFixed(1)}
-                <span className="font-normal text-slate-400"> / 10</span>
-              </span>
-
-              <span>
-                {movie.runtime > 0 ? `${movie.runtime} Minutes` : "Runtime unknown"}
-              </span>
-
-              <span>
-                {Number(movie.vote_count || 0).toLocaleString()} Votes
-              </span>
-
-            </div>
-
-            <div className="mt-7 flex flex-wrap gap-2">
-              {movie.genres?.map((genre) => (
-                <span
-                  key={genre.id}
-                  className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs text-slate-200 backdrop-blur-md"
-                >
-                  {genre.name}
-                </span>
-              ))}
-            </div>
-
-            <p className="mt-9 max-w-2xl text-sm leading-8 text-slate-300 md:text-base">
+            <p className="mt-7 max-w-2xl text-sm leading-7 text-ivory/80 md:text-base md:leading-8">
               {movie.overview || "No description available."}
             </p>
 
-            <div className="mt-9 flex flex-wrap gap-4">
-
+            <div className="mt-8 flex flex-wrap gap-3">
               <a
                 href="#details"
-                className="rounded-lg bg-blue-500 px-8 py-4 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-600"
+                className="rounded-sm bg-copper px-7 py-3.5 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active"
               >
-                Explore Movie
+                Explore movie
               </a>
 
               {movie.imdb_id && (
@@ -189,19 +199,17 @@ function MovieDetailsContent() {
                   href={`https://www.imdb.com/title/${movie.imdb_id}/`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-lg border border-white/20 bg-white/5 px-8 py-4 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/10"
+                  className="rounded-sm border border-rule px-7 py-3.5 text-xs font-semibold uppercase tracking-label text-ivory transition-colors duration-200 ease-soft hover:border-copper hover:text-copper"
                 >
                   View on IMDb ↗
                 </a>
               )}
-
             </div>
-
           </div>
         </div>
 
         {movie.poster_path && (
-          <div className="absolute bottom-12 right-12 hidden w-48 rotate-2 overflow-hidden rounded-xl border border-white/10 shadow-2xl shadow-black/60 xl:block">
+          <div className="tilt absolute bottom-12 right-12 hidden w-48 overflow-hidden rounded-sm border border-rule shadow-lift xl:block">
             <img
               src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
               alt={movie.title}
@@ -209,112 +217,101 @@ function MovieDetailsContent() {
             />
           </div>
         )}
-
       </section>
 
-      {/* QUICK INFORMATION */}
+      {/* QUICK FACTS */}
 
-      <section className="relative z-20 mx-auto -mt-10 grid max-w-7xl grid-cols-2 gap-4 px-6 md:grid-cols-4 md:px-12">
-
-        <InfoCard
-          label="RELEASE YEAR"
-          value={movie.release_date?.substring(0, 4) || "Unknown"}
-        />
-
-        <InfoCard
-          label="RUNTIME"
-          value={movie.runtime > 0 ? `${movie.runtime} min` : "Unknown"}
-        />
-
-        <InfoCard
-          label="MOVIE STATUS"
-          value={movie.status || "Unknown"}
-        />
-
-        <InfoCard
-          label="TMDB RATING"
-          value={`${Number(movie.vote_average || 0).toFixed(1)} / 10`}
-        />
-
+      <section className="mx-auto max-w-[1400px] px-5 md:px-10">
+        <div className="grid grid-cols-2 border-b border-rule md:grid-cols-4">
+          <Fact label="Release year" value={year} first />
+          <Fact
+            label="Runtime"
+            value={movie.runtime > 0 ? `${movie.runtime} min` : "Unknown"}
+          />
+          <Fact label="Status" value={movie.status || "Unknown"} />
+          <Fact label="TMDB rating" value={`${rating} / 10`} />
+        </div>
       </section>
 
-      {/* MOVIE DETAILS */}
+      {/* ABOUT */}
 
       <section
         id="details"
-        className="mx-auto max-w-7xl scroll-mt-10 px-6 py-24 md:px-12"
+        className="mx-auto max-w-[1400px] scroll-mt-20 px-5 py-20 md:px-10"
       >
-
-        <SectionHeading
-          eyebrow="DISCOVER THE STORY"
-          title="About the Movie"
-        />
+        <SectionHeading eyebrow="Discover the story" title="About the movie" />
 
         <div className="mt-10 grid gap-10 md:grid-cols-[280px_1fr]">
-
           {movie.poster_path ? (
             <img
               src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
               alt={movie.title}
-              className="w-full max-w-[280px] rounded-xl border border-white/10 shadow-2xl shadow-black/50"
+              className="w-full max-w-[280px] rounded-sm border border-rule shadow-poster"
             />
           ) : (
-            <div className="flex h-96 w-full max-w-[280px] items-center justify-center rounded-xl bg-[#111c30] text-blue-400">
+            <div className="flex h-96 w-full max-w-[280px] items-center justify-center rounded-sm border border-rule bg-umber text-sm text-tan">
               Poster unavailable
             </div>
           )}
 
           <div>
-            <h3 className="text-2xl font-bold">{movie.title}</h3>
+            <h3 className="font-display text-3xl">{movie.title}</h3>
 
-            <p className="mt-5 max-w-3xl text-sm leading-8 text-slate-300 md:text-base">
+            <p className="mt-5 max-w-3xl text-sm leading-8 text-ivory/80 md:text-base">
               {movie.overview || "No description available."}
             </p>
 
-            {movie.release_date && (
-              <p className="mt-6 text-sm text-slate-400">
-                Release Date: {movie.release_date}
-              </p>
-            )}
-
-            {movie.original_title && (
-              <p className="mt-4 text-sm text-slate-400">
-                Original Title: {movie.original_title}
-              </p>
-            )}
-
-            <p className="mt-4 text-sm text-slate-400">
-              Original Language: {movie.original_language?.toUpperCase() || "Unknown"}
-            </p>
-
+            <dl className="mt-8 max-w-md space-y-3 border-t border-rule pt-6 font-mono text-xs uppercase tracking-label">
+              {movie.release_date && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-tan">Release date</dt>
+                  <dd className="text-ivory">{movie.release_date}</dd>
+                </div>
+              )}
+              {movie.original_title && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-tan">Original title</dt>
+                  <dd className="text-right text-ivory">
+                    {movie.original_title}
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-4">
+                <dt className="text-tan">Original language</dt>
+                <dd className="text-ivory">
+                  {movie.original_language?.toUpperCase() || "Unknown"}
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
-
       </section>
-		<section className="mx-auto max-w-7xl px-6 pb-20 md:px-12">
-       			 <ContentTracker contentType="movie" contentId={movie.id} />
-    				  </section>
+
+      {/* TRACKER */}
+
+      <section className="mx-auto max-w-[1400px] px-5 pb-20 md:px-10">
+        <div className="max-w-xl">
+          <ContentTracker contentType="movie" contentId={movie.id} />
+        </div>
+      </section>
 
       {/* PRODUCTION DETAILS */}
 
-      <section className="bg-[#080c15] py-24">
-
-        <div className="mx-auto max-w-7xl px-6 md:px-12">
-
+      <section className="border-t border-rule bg-umber/80 py-20">
+        <div className="mx-auto max-w-[1400px] px-5 md:px-10">
           <SectionHeading
-            eyebrow="BEHIND THE SCENES"
-            title="Production Details"
+            eyebrow="Behind the scenes"
+            title="Production details"
           />
 
-          <div className="mt-10 grid gap-5 sm:grid-cols-2">
-
-            <DetailCard title="Production Companies">
+          <div className="mt-10 grid gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <DetailCard title="Production companies" first>
               {movie.production_companies?.map((item) => (
                 <p key={item.id}>{item.name}</p>
               ))}
             </DetailCard>
 
-            <DetailCard title="Production Countries">
+            <DetailCard title="Production countries">
               {movie.production_countries?.map((item) => (
                 <p key={item.iso_3166_1}>{item.name}</p>
               ))}
@@ -326,38 +323,42 @@ function MovieDetailsContent() {
               ))}
             </DetailCard>
 
-            <DetailCard title="Financial Information">
-              <p>Budget: {movie.budget > 0 ? `$${movie.budget.toLocaleString()}` : "Unavailable"}</p>
-              <p>Revenue: {movie.revenue > 0 ? `$${movie.revenue.toLocaleString()}` : "Unavailable"}</p>
+            <DetailCard title="Financial information">
+              <p>
+                Budget:{" "}
+                {movie.budget > 0
+                  ? `$${movie.budget.toLocaleString()}`
+                  : "Unavailable"}
+              </p>
+              <p>
+                Revenue:{" "}
+                {movie.revenue > 0
+                  ? `$${movie.revenue.toLocaleString()}`
+                  : "Unavailable"}
+              </p>
             </DetailCard>
-
           </div>
-
         </div>
-
       </section>
 
       {/* FOOTER */}
 
-      <footer className="border-t border-white/10 bg-[#03050a] px-6 py-12 text-center">
+      <footer className="border-t border-rule px-5 py-12 text-center">
+        <p className="font-display text-2xl uppercase tracking-[0.08em]">
+          Anishverse
+        </p>
 
-        <h2 className="text-2xl font-black tracking-[0.3em] text-blue-400">
-          ANISHVERSE
-        </h2>
-
-        <p className="mt-4 text-xs tracking-widest text-slate-600">
-          YOUR PERSONAL ENTERTAINMENT UNIVERSE
+        <p className="mt-2 font-mono text-[10px] uppercase tracking-label text-tan">
+          Your personal entertainment universe
         </p>
 
         <button
           onClick={() => router.push("/")}
-          className="mt-7 text-sm text-blue-400 transition hover:text-white"
+          className="mt-7 font-mono text-[11px] uppercase tracking-label text-copper transition-colors duration-200 hover:text-copper-hover"
         >
-          Return to Homepage ↑
+          Return to Discover ↑
         </button>
-
       </footer>
-
     </main>
   );
 }
@@ -371,33 +372,38 @@ function SectionHeading({
 }) {
   return (
     <div>
-      <p className="text-xs font-bold tracking-[0.3em] text-blue-400">
+      <p className="font-mono text-[11px] uppercase tracking-label text-copper">
         {eyebrow}
       </p>
 
-      <h2 className="mt-4 text-3xl font-black md:text-4xl">
+      <h2 className="mt-3 font-display text-4xl leading-none md:text-5xl">
         {title}
       </h2>
 
-      <div className="mt-5 h-1 w-16 rounded-full bg-blue-500" />
+      <div className="mt-5 h-0.5 w-16 bg-copper" />
     </div>
   );
 }
 
-function InfoCard({
+function Fact({
   label,
   value,
+  first = false,
 }: {
   label: string;
   value: string | number;
+  first?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0c1220]/90 p-5 backdrop-blur-xl">
-      <p className="text-[10px] font-bold tracking-[0.2em] text-slate-500">
+    <div
+      className={`py-8 pr-4 ${
+        first ? "" : "md:border-l md:border-rule md:pl-6"
+      }`}
+    >
+      <p className="font-mono text-[11px] uppercase tracking-label text-tan">
         {label}
       </p>
-
-      <p className="mt-3 text-xl font-black text-blue-400">
+      <p className="mt-3 font-display text-4xl leading-none text-ivory md:text-5xl">
         {value}
       </p>
     </div>
@@ -407,24 +413,22 @@ function InfoCard({
 function DetailCard({
   title,
   children,
+  first = false,
 }: {
   title: string;
   children: React.ReactNode;
+  first?: boolean;
 }) {
   const hasContent = Array.isArray(children)
     ? children.length > 0
     : Boolean(children);
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0c1220] p-7">
-      <h3 className="mb-5 text-lg font-bold text-blue-400">
-        {title}
-      </h3>
+    <div className={`${first ? "" : "lg:border-l lg:border-rule lg:pl-6"} pr-4`}>
+      <h3 className="mb-4 font-display text-2xl text-ivory">{title}</h3>
 
-      <div className="space-y-3 text-sm text-slate-300">
-        {hasContent ? children : (
-          <p className="text-slate-500">Information unavailable.</p>
-        )}
+      <div className="space-y-2 text-sm text-tan">
+        {hasContent ? children : <p>Information unavailable.</p>}
       </div>
     </div>
   );
