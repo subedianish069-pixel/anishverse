@@ -1,7 +1,7 @@
-
-import { Suspense } from "react";
+import { Children, Suspense } from "react";
 import Link from "next/link";
 import ContentTracker from "@/components/ContentTracker";
+import BackLink from "@/components/BackLink";
 
 type Person = {
   id: number;
@@ -62,8 +62,20 @@ type TVShow = {
 
 function LoadingScreen() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#05070d] text-blue-400">
-      Loading your universe...
+    <main className="min-h-screen bg-transparent text-ivory">
+      <p role="status" className="sr-only">
+        Loading series
+      </p>
+      <div
+        aria-hidden="true"
+        className="mx-auto max-w-[1400px] px-5 py-14 md:px-10"
+      >
+        <div className="sp-skeleton h-3 w-28 rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-20 h-3 w-40 rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-6 h-16 w-3/4 max-w-xl rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-6 h-3 w-64 rounded-sm bg-leather" />
+        <div className="sp-skeleton mt-10 h-24 w-full max-w-2xl rounded-sm bg-leather" />
+      </div>
     </main>
   );
 }
@@ -142,120 +154,91 @@ async function TVDetails({
 
   const isKDrama = show.original_language === "ko";
 
-  const category = isAnime
-    ? "ANIME"
-    : isKDrama
-      ? "K-DRAMA"
-      : "TV SERIES";
+  const category = isAnime ? "Anime" : isKDrama ? "K-Drama" : "TV series";
 
   const directors =
     show.credits?.crew?.filter(
       (person) =>
-        person.job === "Director" ||
-        person.job === "Executive Producer"
+        person.job === "Director" || person.job === "Executive Producer"
     ) || [];
 
   const cast = show.credits?.cast?.slice(0, 12) || [];
 
+  const year = show.first_air_date?.substring(0, 4) || "Unknown";
+  const rating = Number(show.vote_average || 0).toFixed(1);
+  const genreLine = (show.genres || []).map((g) => g.name).join(" / ");
+
   return (
-    <main className="min-h-screen overflow-hidden bg-[#05070d] text-white">
+    <main className="min-h-screen overflow-hidden bg-transparent text-ivory">
+      {/* HERO */}
 
-      {/* CINEMATIC HERO */}
-
-      <section className="relative min-h-[780px]">
-
+      <section className="relative min-h-[640px] border-b border-rule">
         {show.backdrop_path && (
-          <div
-            className="absolute inset-0 bg-cover bg-center"
-            style={{
-              backgroundImage: `url(https://image.tmdb.org/t/p/original${show.backdrop_path})`,
-            }}
+          <img
+            src={`https://image.tmdb.org/t/p/w1280${show.backdrop_path}`}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover opacity-40"
           />
         )}
+        <div className="absolute inset-0 bg-oxblood/15" />
+        <div className="absolute inset-0 bg-gradient-to-r from-charcoal via-charcoal/80 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-charcoal via-transparent to-transparent" />
 
-        <div className="absolute inset-0 bg-gradient-to-r from-[#05070d] via-[#05070d]/85 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#05070d] via-transparent to-[#05070d]/40" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#05070d]" />
+        <div className="relative z-10 mx-auto flex min-h-[640px] max-w-[1400px] flex-col justify-between px-5 pb-16 pt-8 md:px-10">
+          <BackLink className="w-fit font-mono text-[11px] uppercase tracking-label text-tan transition-colors duration-200 hover:text-copper" />
 
-        <div className="relative z-10 mx-auto flex min-h-[780px] max-w-[1500px] flex-col justify-center px-6 pb-24 pt-8 md:px-16">
+          <div className="mt-16 max-w-3xl">
+            <p className="font-mono text-[11px] uppercase tracking-label text-copper">
+              Now showing · {category}
+            </p>
 
-          <Link
-            href="/"
-            className="mb-20 w-fit text-sm font-semibold tracking-wider text-blue-400 transition hover:text-white"
-          >
-            ← BACK TO ANISHVERSE
-          </Link>
-
-          <div className="max-w-3xl">
-
-            <div className="flex items-center gap-3">
-              <span className="rounded-md border border-blue-400/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold tracking-[0.2em] text-blue-300">
-                ANISHVERSE ORIGINAL DATABASE
-              </span>
-
-              <span className="text-xs font-bold tracking-[0.2em] text-slate-400">
-                {category}
-              </span>
-            </div>
-
-            <h1 className="mt-8 text-5xl font-black leading-tight tracking-tight md:text-7xl lg:text-8xl">
+            <h1 className="mt-5 font-display text-5xl leading-[1.02] md:text-7xl">
               {show.name}
             </h1>
 
             {show.tagline && (
-              <p className="mt-5 text-lg italic text-slate-300 md:text-xl">
+              <p className="mt-4 font-display text-xl italic text-copper md:text-2xl">
                 {show.tagline}
               </p>
             )}
 
-            <div className="mt-7 flex flex-wrap items-center gap-5 text-sm text-slate-300">
-              <span>{show.first_air_date?.substring(0, 4) || "Unknown"}</span>
+            <p className="mt-6 font-mono text-xs uppercase tracking-label text-tan">
+              {year} · {rating} / 10 · {show.number_of_seasons}{" "}
+              {show.number_of_seasons === 1 ? "season" : "seasons"} ·{" "}
+              {show.number_of_episodes}{" "}
+              {show.number_of_episodes === 1 ? "episode" : "episodes"}
+            </p>
 
-              <span className="flex items-center gap-2 font-bold text-yellow-400">
-                ★ {Number(show.vote_average || 0).toFixed(1)}
-                <span className="font-normal text-slate-400">/ 10</span>
-              </span>
+            {genreLine && (
+              <p className="mt-3 font-mono text-xs uppercase tracking-label text-ivory/80">
+                {genreLine}
+              </p>
+            )}
 
-              <span>{show.number_of_seasons} Seasons</span>
-              <span>{show.number_of_episodes} Episodes</span>
-            </div>
-
-            <div className="mt-7 flex flex-wrap gap-2">
-              {show.genres?.map((genre) => (
-                <span
-                  key={genre.id}
-                  className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs text-slate-200 backdrop-blur-md"
-                >
-                  {genre.name}
-                </span>
-              ))}
-            </div>
-
-            <p className="mt-9 max-w-2xl text-sm leading-8 text-slate-300 md:text-base">
+            <p className="mt-7 max-w-2xl text-sm leading-7 text-ivory/80 md:text-base md:leading-8">
               {show.overview || "No description available."}
             </p>
 
-            <div className="mt-9 flex flex-wrap gap-4">
+            <div className="mt-8 flex flex-wrap gap-3">
               <a
                 href="#seasons"
-                className="rounded-lg bg-blue-500 px-8 py-4 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-600"
+                className="rounded-sm bg-copper px-7 py-3.5 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active"
               >
-                Explore Episodes
+                Explore episodes
               </a>
 
               <a
                 href="#cast"
-                className="rounded-lg border border-white/20 bg-white/5 px-8 py-4 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/10"
+                className="rounded-sm border border-rule px-7 py-3.5 text-xs font-semibold uppercase tracking-label text-ivory transition-colors duration-200 ease-soft hover:border-copper hover:text-copper"
               >
-                Explore Cast
+                Explore cast
               </a>
             </div>
-
           </div>
         </div>
 
         {show.poster_path && (
-          <div className="absolute bottom-12 right-12 hidden w-48 rotate-2 overflow-hidden rounded-xl border border-white/10 shadow-2xl shadow-black/60 xl:block">
+          <div className="tilt absolute bottom-12 right-12 hidden w-48 overflow-hidden rounded-sm border border-rule shadow-lift xl:block">
             <img
               src={`https://image.tmdb.org/t/p/w500${show.poster_path}`}
               alt={show.name}
@@ -263,270 +246,260 @@ async function TVDetails({
             />
           </div>
         )}
-
       </section>
 
-      {/* QUICK INFORMATION */}
+      {/* QUICK FACTS */}
 
-      <section className="relative z-20 mx-auto -mt-10 grid max-w-7xl grid-cols-2 gap-4 px-6 md:grid-cols-4 md:px-12">
-
-        <InfoCard label="TOTAL SEASONS" value={show.number_of_seasons} />
-        <InfoCard label="TOTAL EPISODES" value={show.number_of_episodes} />
-        <InfoCard label="CURRENT STATUS" value={show.status || "Unknown"} />
-        <InfoCard
-          label="EPISODE LENGTH"
-          value={
-            show.episode_run_time?.length
-              ? `${show.episode_run_time[0]} min`
-              : "Unknown"
-          }
-        />
-
+      <section className="mx-auto max-w-[1400px] px-5 md:px-10">
+        <div className="grid grid-cols-2 border-b border-rule md:grid-cols-4">
+          <Fact label="Total seasons" value={show.number_of_seasons} first />
+          <Fact label="Total episodes" value={show.number_of_episodes} />
+          <Fact label="Current status" value={show.status || "Unknown"} />
+          <Fact
+            label="Episode length"
+            value={
+              show.episode_run_time?.length
+                ? `${show.episode_run_time[0]} min`
+                : "Unknown"
+            }
+          />
+        </div>
       </section>
 
       {/* CAST */}
 
-      <section id="cast" className="mx-auto max-w-7xl scroll-mt-10 px-6 py-24 md:px-12">
+      <section
+        id="cast"
+        className="mx-auto max-w-[1400px] scroll-mt-20 px-5 py-20 md:px-10"
+      >
+        <SectionHeading
+          eyebrow="The people behind the story"
+          title="Cast & crew"
+        />
 
-        <SectionHeading eyebrow="THE PEOPLE BEHIND THE STORY" title="Cast & Crew" />
-
-        <div className="mt-10 grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-
+        <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-6">
           {cast.map((person) => (
-            <div
-              key={person.id}
-              className="group overflow-hidden rounded-xl border border-white/10 bg-[#0b101c] transition duration-300 hover:-translate-y-2 hover:border-blue-400/50"
-            >
-              {person.profile_path ? (
-                <img
-                  src={`https://image.tmdb.org/t/p/w300${person.profile_path}`}
-                  alt={person.name}
-                  className="h-56 w-full object-cover transition duration-500 group-hover:scale-105"
-                />
-              ) : (
-                <div className="flex h-56 items-center justify-center bg-[#111c30] text-5xl text-blue-400">
-                  {person.name.charAt(0)}
-                </div>
-              )}
+            <div key={person.id} className="reveal group min-w-0">
+              <div className="tilt relative aspect-[2/3] overflow-hidden rounded-sm border border-rule bg-leather shadow-poster hover:shadow-lift">
+                {person.profile_path ? (
+                  <img
+                    src={`https://image.tmdb.org/t/p/w300${person.profile_path}`}
+                    alt={person.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center bg-umber font-display text-5xl text-tan">
+                    {person.name.charAt(0)}
+                  </div>
+                )}
+              </div>
 
-              <div className="relative bg-[#0b101c] p-4">
-                <h3 className="text-sm font-bold">{person.name}</h3>
-                <p className="mt-2 text-xs text-slate-500">
-                  {person.character || "Cast"}
+              <div className="pt-3">
+                <h3 className="truncate font-display text-lg leading-tight text-ivory">
+                  {person.name}
+                </h3>
+                <p className="mt-1 truncate font-display text-sm italic text-copper">
+                  {person.character ? `as ${person.character}` : "Cast"}
                 </p>
               </div>
             </div>
           ))}
-
         </div>
 
         {directors.length > 0 && (
-          <div className="mt-12">
-            <h3 className="text-xl font-bold">Directors & Producers</h3>
+          <div className="mt-16">
+            <h3 className="font-display text-3xl">Directors &amp; producers</h3>
 
-            <div className="mt-5 flex flex-wrap gap-3">
+            <div className="mt-6 grid gap-x-8 gap-y-4 border-t border-rule pt-6 sm:grid-cols-2 lg:grid-cols-3">
               {directors.slice(0, 12).map((person) => (
-                <div
-                  key={`${person.id}-${person.job}`}
-                  className="rounded-lg border border-white/10 bg-[#0b101c] px-5 py-4"
-                >
-                  <p className="text-sm font-semibold">{person.name}</p>
-                  <p className="mt-1 text-xs text-blue-400">{person.job}</p>
+                <div key={`${person.id}-${person.job}`}>
+                  <p className="text-sm font-semibold text-ivory">
+                    {person.name}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] uppercase tracking-label text-copper">
+                    {person.job}
+                  </p>
                 </div>
               ))}
             </div>
           </div>
         )}
-
       </section>
 
       {/* SEASONS AND EPISODES */}
 
-      <section id="seasons" className="scroll-mt-10 bg-[#080c15] py-24">
+      <section
+        id="seasons"
+        className="scroll-mt-20 border-t border-rule bg-umber/80 py-20"
+      >
+        <div className="mx-auto max-w-[1400px] px-5 md:px-10">
+          <SectionHeading
+            eyebrow="Explore every chapter"
+            title="Seasons & episodes"
+          />
 
-        <div className="mx-auto max-w-7xl px-6 md:px-12">
-
-          <SectionHeading eyebrow="EXPLORE EVERY CHAPTER" title="Seasons & Episodes" />
-
-          <div className="mt-12 space-y-6">
-
+          <div className="mt-12 border-t border-rule">
             {show.seasons?.map((season) => (
-              <details
-                key={season.id}
-                className="group overflow-hidden rounded-2xl border border-white/10 bg-[#0c1220] transition hover:border-blue-400/30"
-              >
-
-                <summary className="flex cursor-pointer list-none flex-col gap-6 p-5 md:flex-row md:items-center md:p-7">
-
+              <details key={season.id} className="group border-b border-rule">
+                <summary className="flex cursor-pointer list-none flex-col gap-5 py-6 md:flex-row md:items-center md:gap-8 [&::-webkit-details-marker]:hidden">
                   {season.poster_path ? (
                     <img
                       src={`https://image.tmdb.org/t/p/w300${season.poster_path}`}
                       alt={season.name}
-                      className="h-36 w-24 rounded-lg object-cover shadow-lg"
+                      loading="lazy"
+                      className="h-36 w-24 shrink-0 rounded-sm border border-rule object-cover shadow-poster"
                     />
                   ) : (
-                    <div className="flex h-36 w-24 items-center justify-center rounded-lg bg-[#14223c] text-3xl font-bold text-blue-400">
+                    <div className="flex h-36 w-24 shrink-0 items-center justify-center rounded-sm border border-rule bg-leather font-display text-4xl text-copper">
                       {season.season_number}
                     </div>
                   )}
 
-                  <div className="flex-1">
-
-                    <p className="text-xs font-bold tracking-[0.25em] text-blue-400">
-                      SEASON {season.season_number}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[11px] uppercase tracking-label text-copper">
+                      Season {season.season_number}
                     </p>
 
-                    <h3 className="mt-3 text-2xl font-bold">
+                    <h3 className="mt-2 font-display text-3xl leading-tight">
                       {season.name}
                     </h3>
 
-                    <p className="mt-3 text-sm text-slate-400">
-                      {season.episode_count} Episodes
+                    <p className="mt-2 font-mono text-xs uppercase tracking-label text-tan">
+                      {season.episode_count}{" "}
+                      {season.episode_count === 1 ? "episode" : "episodes"}
                     </p>
 
                     {season.overview && (
-                      <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-500">
+                      <p className="mt-3 max-w-3xl text-sm leading-7 text-tan">
                         {season.overview}
                       </p>
                     )}
-
                   </div>
 
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full border border-blue-400/20 text-xl text-blue-400 transition group-open:rotate-180">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-rule text-lg text-copper transition-transform duration-200 group-open:rotate-180">
                     ↓
                   </span>
-
                 </summary>
 
-                <div className="border-t border-white/10 p-5 md:p-7">
-
+                <div className="pb-10 pt-2">
                   {season.episodes?.length ? (
-                    <div className="grid gap-5 md:grid-cols-2">
-
+                    <div className="grid gap-x-6 gap-y-8 md:grid-cols-2">
                       {season.episodes.map((episode) => (
                         <div
                           key={episode.id}
-                          className="overflow-hidden rounded-xl border border-white/5 bg-[#070b13]"
+                          className="overflow-hidden rounded-sm border border-rule bg-charcoal"
                         >
-
                           {episode.still_path && (
                             <img
                               src={`https://image.tmdb.org/t/p/w500${episode.still_path}`}
                               alt={episode.name}
+                              loading="lazy"
                               className="h-48 w-full object-cover"
                             />
                           )}
 
                           <div className="p-5">
-
-                            <p className="text-xs font-bold tracking-widest text-blue-400">
-                              EPISODE {episode.episode_number}
-                            </p>
-
-                            <h4 className="mt-2 text-lg font-bold">
-                              {episode.name}
-                            </h4>
-
-                            <p className="mt-2 text-xs text-slate-500">
+                            <p className="font-mono text-[11px] uppercase tracking-label text-copper">
+                              Episode {episode.episode_number} ·{" "}
                               {episode.air_date || "Air date unavailable"}
                             </p>
 
-                            <p className="mt-4 text-sm leading-7 text-slate-400">
-                              {episode.overview || "No episode description available."}
+                            <h4 className="mt-2 font-display text-2xl leading-tight">
+                              {episode.name}
+                            </h4>
+
+                            <p className="mt-3 text-sm leading-7 text-tan">
+                              {episode.overview ||
+                                "No episode description available."}
                             </p>
 
-                            <p className="mt-4 text-sm font-bold text-yellow-400">
-                              ★ {Number(episode.vote_average || 0).toFixed(1)} / 10
+                            <p className="mt-4 font-mono text-xs uppercase tracking-label text-ivory">
+                              {Number(episode.vote_average || 0).toFixed(1)} /
+                              10
                             </p>
-
                           </div>
                         </div>
                       ))}
-
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-tan">
                       Episode information is unavailable.
                     </p>
                   )}
-
                 </div>
-
               </details>
             ))}
-
           </div>
         </div>
       </section>
 
       {/* PERSONAL TRACKER */}
 
-      <section className="mx-auto max-w-7xl px-6 pb-20 md:px-12">
-        <ContentTracker
-          contentType={
-            isAnime ? "anime" : isKDrama ? "kdrama" : "tv"
-          }
-          contentId={show.id}
-        />
+      <section className="mx-auto max-w-[1400px] px-5 py-20 md:px-10">
+        <div className="max-w-xl">
+          <ContentTracker
+            contentType={isAnime ? "anime" : isKDrama ? "kdrama" : "tv"}
+            contentId={show.id}
+          />
+        </div>
       </section>
 
       {/* PRODUCTION */}
 
-      <section className="mx-auto max-w-7xl px-6 py-24 md:px-12">
+      <section className="border-t border-rule py-20">
+        <div className="mx-auto max-w-[1400px] px-5 md:px-10">
+          <SectionHeading
+            eyebrow="Behind the scenes"
+            title="Production details"
+          />
 
-        <SectionHeading eyebrow="BEHIND THE SCENES" title="Production Details" />
+          <div className="mt-10 grid gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <DetailCard title="Networks" first>
+              {show.networks?.map((item) => (
+                <p key={item.id}>{item.name}</p>
+              ))}
+            </DetailCard>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">
+            <DetailCard title="Production companies">
+              {show.production_companies?.map((item) => (
+                <p key={item.id}>{item.name}</p>
+              ))}
+            </DetailCard>
 
-          <DetailCard title="Networks">
-            {show.networks?.map((item) => (
-              <p key={item.id}>{item.name}</p>
-            ))}
-          </DetailCard>
+            <DetailCard title="Production countries">
+              {show.production_countries?.map((item) => (
+                <p key={item.name}>{item.name}</p>
+              ))}
+            </DetailCard>
 
-          <DetailCard title="Production Companies">
-            {show.production_companies?.map((item) => (
-              <p key={item.id}>{item.name}</p>
-            ))}
-          </DetailCard>
-
-          <DetailCard title="Production Countries">
-            {show.production_countries?.map((item) => (
-              <p key={item.name}>{item.name}</p>
-            ))}
-          </DetailCard>
-
-          <DetailCard title="Languages">
-            {show.spoken_languages?.map((item) => (
-              <p key={item.english_name}>{item.english_name}</p>
-            ))}
-          </DetailCard>
-
+            <DetailCard title="Languages">
+              {show.spoken_languages?.map((item) => (
+                <p key={item.english_name}>{item.english_name}</p>
+              ))}
+            </DetailCard>
+          </div>
         </div>
-
       </section>
 
       {/* FOOTER */}
 
-      <footer className="border-t border-white/10 bg-[#03050a] px-6 py-12 text-center">
+      <footer className="border-t border-rule px-5 py-12 text-center">
+        <p className="font-display text-2xl uppercase tracking-[0.08em]">
+          Anishverse
+        </p>
 
-        <h2 className="text-2xl font-black tracking-[0.3em] text-blue-400">
-          ANISHVERSE
-        </h2>
-
-        <p className="mt-4 text-xs tracking-widest text-slate-600">
-          YOUR PERSONAL ENTERTAINMENT UNIVERSE
+        <p className="mt-2 font-mono text-[10px] uppercase tracking-label text-tan">
+          Your personal entertainment universe
         </p>
 
         <Link
           href="/"
-          className="mt-7 inline-block text-sm text-blue-400 transition hover:text-white"
+          className="mt-7 inline-block font-mono text-[11px] uppercase tracking-label text-copper transition-colors duration-200 hover:text-copper-hover"
         >
-          Return to Homepage ↑
+          Return to Discover ↑
         </Link>
-
       </footer>
-
     </main>
   );
 }
@@ -540,30 +513,36 @@ function SectionHeading({
 }) {
   return (
     <div>
-      <p className="text-xs font-bold tracking-[0.3em] text-blue-400">
+      <p className="font-mono text-[11px] uppercase tracking-label text-copper">
         {eyebrow}
       </p>
-      <h2 className="mt-4 text-3xl font-black md:text-4xl">
+      <h2 className="mt-3 font-display text-4xl leading-none md:text-5xl">
         {title}
       </h2>
-      <div className="mt-5 h-1 w-16 rounded-full bg-blue-500" />
+      <div className="mt-5 h-0.5 w-16 bg-copper" />
     </div>
   );
 }
 
-function InfoCard({
+function Fact({
   label,
   value,
+  first = false,
 }: {
   label: string;
   value: string | number;
+  first?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0c1220]/90 p-5 backdrop-blur-xl">
-      <p className="text-[10px] font-bold tracking-[0.2em] text-slate-500">
+    <div
+      className={`py-8 pr-4 ${
+        first ? "" : "md:border-l md:border-rule md:pl-6"
+      }`}
+    >
+      <p className="font-mono text-[11px] uppercase tracking-label text-tan">
         {label}
       </p>
-      <p className="mt-3 text-xl font-black text-blue-400">
+      <p className="mt-3 font-display text-4xl leading-none text-ivory md:text-5xl">
         {value}
       </p>
     </div>
@@ -573,17 +552,20 @@ function InfoCard({
 function DetailCard({
   title,
   children,
+  first = false,
 }: {
   title: string;
   children: React.ReactNode;
+  first?: boolean;
 }) {
+  const hasContent = Children.toArray(children).length > 0;
+
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0c1220] p-7">
-      <h3 className="mb-5 text-lg font-bold text-blue-400">
-        {title}
-      </h3>
-      <div className="space-y-3 text-sm text-slate-300">
-        {children || <p className="text-slate-500">Information unavailable.</p>}
+    <div className={`${first ? "" : "lg:border-l lg:border-rule lg:pl-6"} pr-4`}>
+      <h3 className="mb-4 font-display text-2xl text-ivory">{title}</h3>
+
+      <div className="space-y-2 text-sm text-tan">
+        {hasContent ? children : <p>Information unavailable.</p>}
       </div>
     </div>
   );
@@ -591,14 +573,16 @@ function DetailCard({
 
 function ErrorScreen({ message }: { message: string }) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#05070d] text-white">
-      <h1 className="text-3xl font-black text-blue-400">ANISHVERSE</h1>
-      <p className="text-red-400">{message}</p>
+    <main className="flex min-h-[70vh] flex-col items-center justify-center gap-5 bg-transparent px-5 text-center text-ivory">
+      <h1 className="font-display text-4xl">Anishverse</h1>
+      <p role="alert" className="text-sm text-[#E07A85]">
+        {message}
+      </p>
       <Link
         href="/"
-        className="rounded-xl bg-blue-500 px-6 py-3 hover:bg-blue-600"
+        className="rounded-sm bg-copper px-6 py-3 text-xs font-semibold uppercase tracking-label text-charcoal transition-colors duration-200 ease-soft hover:bg-copper-hover active:bg-copper-active"
       >
-        Back to ANISHVERSE
+        Back to Discover
       </Link>
     </main>
   );

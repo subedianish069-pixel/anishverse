@@ -88,11 +88,11 @@ export default function LoginPage() {
 
         <div className="text-center md:text-left">
           <Image
-            src="/anishverse-av-monogram.png"
+            src="/anishverse-logo.svg"
             alt="ANISHVERSE AV Logo"
             width={56}
             height={56}
-            className="mx-auto h-14 w-14 object-contain mix-blend-screen md:mx-0"
+            className="mx-auto h-14 w-14 object-contain md:mx-0"
             priority
           />
 

@@ -52,11 +52,11 @@ function NavbarLinks() {
         >
           <Link href="/" className="flex shrink-0 items-center gap-3">
             <Image
-              src="/anishverse-av-monogram.png"
+              src="/anishverse-logo.svg"
               alt="ANISHVERSE Logo"
               width={36}
               height={36}
-              className="h-9 w-9 object-contain mix-blend-screen"
+              className="h-9 w-9 object-contain"
             />
             <span className="font-display text-2xl uppercase tracking-[0.08em] text-ivory">
               Anishverse
