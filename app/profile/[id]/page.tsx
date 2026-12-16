@@ -181,6 +181,7 @@ function UserProfileContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [editingUsername, setEditingUsername] = useState(false);
   const [usernameInput, setUsernameInput] = useState("");
   const [savingUsername, setSavingUsername] = useState(false);
   const [usernameError, setUsernameError] = useState("");
@@ -207,6 +208,19 @@ function UserProfileContent() {
     router.refresh();
   }
 
+  function startEditingUsername() {
+    setUsernameError("");
+    setUsernameSuccess("");
+    setUsernameInput(profile?.username ?? "");
+    setEditingUsername(true);
+  }
+
+  function cancelEditingUsername() {
+    setUsernameError("");
+    setUsernameInput("");
+    setEditingUsername(false);
+  }
+
   async function saveUsername() {
     const username = usernameInput.trim().toLowerCase();
 
@@ -221,6 +235,11 @@ function UserProfileContent() {
     }
 
     if (!profile || profile.id !== currentUserId) return;
+
+    if (username === profile.username) {
+      setUsernameError("That is already your username.");
+      return;
+    }
 
     setSavingUsername(true);
 
@@ -246,7 +265,18 @@ function UserProfileContent() {
       previous ? { ...previous, username } : previous
     );
 
+    // Keep the remembered profile in sync so the old name does not come back.
+    const memoryKey = `${currentUserId}:${userId}`;
+    const remembered = profileMemory.get(memoryKey);
+    if (remembered) {
+      profileMemory.set(memoryKey, {
+        ...remembered,
+        profile: { ...remembered.profile, username },
+      });
+    }
+
     setUsernameInput("");
+    setEditingUsername(false);
     setUsernameSuccess("Username saved successfully!");
     setSavingUsername(false);
   }
@@ -425,6 +455,9 @@ function UserProfileContent() {
       active ? "bg-umber text-ivory" : "text-tan hover:text-ivory"
     }`;
 
+  const showUsernameBox =
+    isOwner && !!profile && (!profile.username || editingUsername);
+
   return (
     <main className="min-h-screen bg-transparent text-ivory">
       <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14">
@@ -481,6 +514,21 @@ function UserProfileContent() {
                   </p>
                 )}
 
+                {isOwner && profile.username && !editingUsername && (
+                  <button
+                    onClick={startEditingUsername}
+                    className="mt-3 block font-mono text-[11px] uppercase tracking-label text-tan underline underline-offset-4 transition-colors duration-200 hover:text-copper"
+                  >
+                    Change username
+                  </button>
+                )}
+
+                {usernameSuccess && !editingUsername && (
+                  <p role="status" className="mt-3 text-sm text-copper">
+                    {usernameSuccess}
+                  </p>
+                )}
+
                 {profile.bio && (
                   <p className="mt-4 max-w-xl text-sm leading-6 text-tan">
                     {profile.bio}
@@ -511,14 +559,18 @@ function UserProfileContent() {
 
         {!loading && !error && profile && (
           <>
-            {/* SET USERNAME (own profile, only if none yet) */}
+            {/* SET OR CHANGE USERNAME (own profile only) */}
 
-            {isOwner && !profile.username && (
+            {showUsernameBox && (
               <section className="mt-12 max-w-xl rounded-sm border border-rule bg-umber p-6">
-                <h2 className="font-display text-3xl">Set your username</h2>
+                <h2 className="font-display text-3xl">
+                  {profile.username ? "Change your username" : "Set your username"}
+                </h2>
 
                 <p className="mt-2 text-sm text-tan">
-                  Choose a unique username for your Anishverse profile.
+                  {profile.username
+                    ? "Pick a new unique username. Your library and counts stay the same."
+                    : "Choose a unique username for your Anishverse profile."}
                 </p>
 
                 <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -527,8 +579,15 @@ function UserProfileContent() {
                     aria-label="Username"
                     value={usernameInput}
                     onChange={(e) => setUsernameInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveUsername();
+                      if (e.key === "Escape" && profile.username) {
+                        cancelEditingUsername();
+                      }
+                    }}
                     placeholder="Enter username"
                     maxLength={20}
+                    autoComplete="off"
                     className="min-w-0 flex-1 border-0 border-b border-rule bg-transparent py-3 text-sm text-ivory outline-none transition-colors duration-200 placeholder:text-tan/60 focus:border-copper"
                   />
 
@@ -539,16 +598,26 @@ function UserProfileContent() {
                   >
                     {savingUsername ? "Saving..." : "Save username"}
                   </button>
+
+                  {profile.username && (
+                    <button
+                      onClick={cancelEditingUsername}
+                      disabled={savingUsername}
+                      className="rounded-sm border border-rule px-6 py-3 text-xs font-semibold uppercase tracking-label text-tan transition-colors duration-200 ease-soft hover:border-copper hover:text-copper disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </div>
+
+                <p className="mt-3 text-xs text-tan">
+                  3–20 characters. Lowercase letters, numbers and underscores only.
+                </p>
 
                 {usernameError && (
                   <p role="alert" className="mt-3 text-sm text-[#E07A85]">
                     {usernameError}
                   </p>
-                )}
-
-                {usernameSuccess && (
-                  <p className="mt-3 text-sm text-copper">{usernameSuccess}</p>
                 )}
               </section>
             )}
