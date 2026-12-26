@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ContentTracker from "@/components/ContentTracker";
+import { createClient } from "@/lib/supabase/client";
 
 type ContentType = "movie" | "tv" | "anime" | "kdrama";
 
@@ -15,6 +16,13 @@ type Content = {
   poster_path: string | null;
   backdrop_path: string | null;
   media_type?: string;
+};
+
+// Titles the signed-in user has already tracked.
+// Movies and shows have separate id numbers in TMDB, so we keep two sets.
+type Tracked = {
+  movies: Set<number>;
+  shows: Set<number>;
 };
 
 const categories: { label: string; value: ContentType }[] = [
@@ -33,8 +41,87 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [tracked, setTracked] = useState<Tracked>({
+    movies: new Set<number>(),
+    shows: new Set<number>(),
+  });
+  const [trackedReady, setTrackedReady] = useState(false);
+
   const categoryName =
     categories.find((item) => item.value === category)?.label || "Movies";
+
+  // Load everything the user has already tracked (once, when the page opens)
+  useEffect(() => {
+    let active = true;
+
+    async function loadTracked() {
+      try {
+        const supabase = createClient();
+
+        const { data: authData } = await supabase.auth.getUser();
+
+        if (!active) return;
+
+        if (!authData.user) {
+          setTrackedReady(true);
+          return;
+        }
+
+        const userId = authData.user.id;
+
+        const [history, progress, watchlist] = await Promise.all([
+          supabase
+            .from("watch_history")
+            .select("movie_id, content_type")
+            .eq("user_id", userId),
+
+          supabase
+            .from("show_progress")
+            .select("show_id, content_type, status")
+            .eq("user_id", userId),
+
+          supabase
+            .from("watchlist")
+            .select("movie_id, content_type")
+            .eq("user_id", userId),
+        ]);
+
+        if (!active) return;
+
+        const movies = new Set<number>();
+        const shows = new Set<number>();
+
+        (history.data || []).forEach((item) => {
+          if (item.content_type === "movie") movies.add(item.movie_id);
+        });
+
+        (progress.data || []).forEach((item) => {
+          // "unwatched" means the user did not really track it
+          if (item.status !== "unwatched") shows.add(item.show_id);
+        });
+
+        (watchlist.data || []).forEach((item) => {
+          if (item.content_type === "movie") {
+            movies.add(item.movie_id);
+          } else {
+            shows.add(item.movie_id);
+          }
+        });
+
+        setTracked({ movies, shows });
+      } catch {
+        // If this fails we simply show every title.
+      } finally {
+        if (active) setTrackedReady(true);
+      }
+    }
+
+    loadTracked();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const query = search.trim();
@@ -83,11 +170,24 @@ export default function Home() {
   const ratingOf = (item: Content) => Number(item.rating || 0).toFixed(1);
 
   const isSearching = search.trim().length > 0;
+
+  const isTracked = (item: Content) =>
+    category === "movie"
+      ? tracked.movies.has(item.id)
+      : tracked.shows.has(item.id);
+
+  // Browsing hides tracked titles. Searching shows everything.
+  const visible = isSearching
+    ? contents
+    : contents.filter((item) => !isTracked(item));
+
+  const hiddenCount = contents.length - visible.length;
+
+  const busy = loading || !trackedReady;
+
   const featured =
-    !isSearching && !loading && !error && contents.length > 0
-      ? contents[0]
-      : null;
-  const shelf = featured ? contents.slice(1) : contents;
+    !isSearching && !busy && !error && visible.length > 0 ? visible[0] : null;
+  const shelf = featured ? visible.slice(1) : visible;
 
   const gridClass =
     "grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-4 xl:grid-cols-5";
@@ -222,7 +322,7 @@ export default function Home() {
         {/* RESULTS */}
 
         <section className="mt-12">
-          {loading && (
+          {busy && (
             <>
               <p role="status" className="sr-only">
                 Loading
@@ -239,20 +339,21 @@ export default function Home() {
             </>
           )}
 
-          {error && (
+          {!busy && error && (
             <p role="alert" className="py-16 text-center text-sm text-[#E07A85]">
               {error}
             </p>
           )}
 
-          {!loading && !error && contents.length > 0 && (
+          {!busy && !error && visible.length > 0 && (
             <>
               <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3 border-b border-rule pb-4">
                 <h2 className="font-display text-3xl">
                   {isSearching ? "Search results" : `Popular ${categoryName}`}
                 </h2>
                 <p className="font-mono text-[11px] uppercase tracking-label text-tan">
-                  {contents.length} titles · TMDB
+                  {visible.length} titles
+                  {hiddenCount > 0 && ` · ${hiddenCount} hidden`} · TMDB
                 </p>
               </div>
 
@@ -311,13 +412,17 @@ export default function Home() {
             </>
           )}
 
-          {!loading && !error && contents.length === 0 && (
+          {!busy && !error && visible.length === 0 && (
             <div className="py-20 text-center">
               <h2 className="font-display text-3xl">
-                Your next favourite is waiting.
+                {contents.length > 0
+                  ? "You have tracked everything here."
+                  : "Your next favourite is waiting."}
               </h2>
               <p className="mt-3 text-sm text-tan">
-                No titles found. Try another search or category.
+                {contents.length > 0
+                  ? "Refresh the page for a new set of titles, or try another category."
+                  : "No titles found. Try another search or category."}
               </p>
             </div>
           )}
